@@ -226,6 +226,11 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
   - a query-count test that catches N+1 queries;
   - every seed question's data.
 
+**Continuous integration:** [`.github/workflows/tests.yml`](.github/workflows/tests.yml)
+runs the whole suite on GitHub Actions for every push and pull request. Each run starts a
+fresh PostgreSQL 17, installs Python 3.15 and the pinned requirements, creates the test
+database with the same SQL file Docker uses locally, and runs `pytest`.
+
 ## Design decisions
 
 | Decision | Why | Tradeoff |
@@ -264,6 +269,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ```
 .
+├── .github/workflows/        # CI: runs the tests on every push
 ├── docker-compose.yml        # PostgreSQL for local development
 ├── db/init/                  # SQL run once when the database is first created (test database)
 ├── .env.example              # template for local settings (copy to .env)

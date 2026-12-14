@@ -1,0 +1,68 @@
+# Runs the backend test suite on GitHub's servers whenever code is pushed,
+# or a pull request is opened, so a broken change shows up straight away.
+#
+# GitHub reads every .yml file in .github/workflows/ automatically.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+
+    # A fresh PostgreSQL 17, started next to the job, like our docker-compose.
+    # It's thrown away when the job ends.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: soccer
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: soccer_quiz
+        ports:
+          - 5432:5432
+        # Don't start the steps until the database accepts connections.
+        options: >-
+          --health-cmd "pg_isready -U soccer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # The same settings as .env, which isn't in git. These values exist only
+    # inside this short-lived CI run, so a fixed secret is fine here.
+    env:
+      DATABASE_URL: postgresql+psycopg://soccer:ci_password@localhost:5432/soccer_quiz
+      TEST_DATABASE_URL: postgresql+psycopg://soccer:ci_password@localhost:5432/soccer_quiz_test
+      JWT_SECRET_KEY: ci-only-secret-key-that-is-at-least-32-bytes-long
+
+    # Run the commands below from backend/, like you do locally.
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+          # Reuse downloaded packages between runs, until requirements.txt changes.
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Locally, db/init/01-create-test-db.sql does this when the container
+      # is first created. Here we run the same SQL file ourselves.
+      - name: Create the test database
+        run: psql "postgresql://soccer:ci_password@localhost:5432/soccer_quiz" -f ../db/init/01-create-test-db.sql
+
+      # conftest.py builds the test database with the real Alembic migrations,
+      # so this step tests the migrations too.
+      - name: Run the tests
+        run: pytest -v
