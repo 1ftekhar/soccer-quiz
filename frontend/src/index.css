@@ -1,0 +1,12 @@
+/* Tailwind v4: one import brings in all the utility classes (bg-*, text-*, p-*, ...). */
+@import "tailwindcss";
+
+/* Our own colours, usable as classes like bg-pitch-700 or text-pitch-600. */
+@theme {
+  --color-pitch-50: #f0fdf4;
+  --color-pitch-100: #dcfce7;
+  --color-pitch-600: #16a34a;
+  --color-pitch-700: #15803d;
+  --color-pitch-800: #166534;
+  --color-pitch-900: #14532d;
+}

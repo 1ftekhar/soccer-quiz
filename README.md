@@ -193,7 +193,21 @@ making older answers misleading.
 
 A test (`test_migrations_match_the_models`) fails if the models and migrations ever disagree.
 
-_Frontend steps will be added as the project grows._
+### Frontend (React)
+
+In a second terminal, with the backend running:
+```bash
+cd frontend
+npm install        # first time only
+npm run dev
+```
+Open http://localhost:5173.
+
+The frontend calls the API through Vite's **dev proxy**: a request to `/api/leaderboard`
+is forwarded to `http://localhost:8000/leaderboard`. The browser only talks to one origin,
+so the backend needs no CORS settings in development. All API calls go through one helper,
+[`frontend/src/api.js`](frontend/src/api.js), which adds the login token and turns errors
+into readable messages.
 
 ## Project structure
 
@@ -235,5 +249,16 @@ _Frontend steps will be added as the project grows._
 │       ├── test_quiz_engine.py
 │       ├── test_quizzes.py
 │       └── test_leaderboard.py
+├── frontend/
+│   ├── package.json     # JavaScript packages and npm scripts
+│   ├── vite.config.js   # Vite settings, including the /api proxy
+│   ├── index.html       # the single HTML page React renders into
+│   └── src/
+│       ├── main.jsx     # entry point: starts React and the router
+│       ├── App.jsx      # layout and routes (which URL shows which page)
+│       ├── api.js       # helper for every backend call
+│       ├── index.css    # Tailwind and the app's colours
+│       ├── components/  # reusable pieces (NavBar)
+│       └── pages/       # one file per page
 └── README.md
 ```

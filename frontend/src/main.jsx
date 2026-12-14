@@ -1,0 +1,18 @@
+// The entry point: finds <div id="root"> in index.html and renders the app into it.
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
+
+import App from "./App.jsx";
+import "./index.css";
+
+createRoot(document.getElementById("root")).render(
+  // StrictMode: extra checks during development only (it runs effects twice
+  // on purpose, to reveal bugs in cleanup code). It does nothing in production.
+  <StrictMode>
+    {/* BrowserRouter: lets us show different pages for different URLs. */}
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </StrictMode>,
+);
