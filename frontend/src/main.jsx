@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import App from "./App.jsx";
+import { AuthProvider } from "./AuthContext.jsx";
 import "./index.css";
 
 createRoot(document.getElementById("root")).render(
@@ -12,7 +13,10 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     {/* BrowserRouter: lets us show different pages for different URLs. */}
     <BrowserRouter>
-      <App />
+      {/* AuthProvider: makes the logged-in user available to every page. */}
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );

@@ -103,6 +103,13 @@ XSS) and short-lived tokens is a reasonable balance.
 To try it in the browser: open http://localhost:8000/docs, register with `POST /auth/register`,
 then click **Authorize** and log in. `GET /auth/me` will now work.
 
+**In the frontend,** [`AuthContext.jsx`](frontend/src/AuthContext.jsx) holds the logged-in
+user and shares it with every page (React context). On page load it turns a saved token back
+into a user by calling `/auth/me`. Pages that need a login are wrapped in
+[`ProtectedRoute`](frontend/src/components/ProtectedRoute.jsx), which sends logged-out
+visitors to `/login` and brings them back afterwards. If the server ever rejects the token
+(expired or tampered with), `api.js` clears it and the app logs the user out.
+
 ## Categories
 
 `GET /categories` (no login needed) lists every league with its teams, sorted by name.
@@ -257,8 +264,9 @@ into readable messages.
 │       ├── main.jsx     # entry point: starts React and the router
 │       ├── App.jsx      # layout and routes (which URL shows which page)
 │       ├── api.js       # helper for every backend call
+│       ├── AuthContext.jsx # who is logged in, shared with every page
 │       ├── index.css    # Tailwind and the app's colours
-│       ├── components/  # reusable pieces (NavBar)
+│       ├── components/  # reusable pieces (NavBar, AuthForm, ProtectedRoute)
 │       └── pages/       # one file per page
 └── README.md
 ```

@@ -2,9 +2,13 @@
 import { Route, Routes } from "react-router";
 
 import NavBar from "./components/NavBar.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import PlayPage from "./pages/PlayPage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
 
 export default function App() {
   return (
@@ -12,8 +16,22 @@ export default function App() {
       <NavBar />
       <main className="mx-auto max-w-3xl px-4 py-8">
         <Routes>
+          {/* Public pages */}
           <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+
+          {/* Logged-in only */}
+          <Route
+            path="/play"
+            element={
+              <ProtectedRoute>
+                <PlayPage />
+              </ProtectedRoute>
+            }
+          />
+
           {/* "*" matches any URL not listed above. */}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

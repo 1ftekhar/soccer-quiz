@@ -22,6 +22,14 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+// Called when the server rejects our token (expired or invalid), so the app
+// can log the user out wherever they are. AuthContext registers it.
+let onUnauthorized = null;
+
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler;
+}
+
 // --- Errors -------------------------------------------------------------------
 export class ApiError extends Error {
   constructor(status, message) {
@@ -90,6 +98,11 @@ export async function api(path, { method = "GET", json, form } = {}) {
   const data = parseJson(await response.text());
 
   if (!response.ok) {
+    // We sent a token and the server said 401: the token is no good any more.
+    if (response.status === 401 && token) {
+      clearToken();
+      onUnauthorized?.();
+    }
     throw new ApiError(response.status, errorMessage(data, response.status));
   }
   return data;
