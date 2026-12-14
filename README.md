@@ -1,5 +1,7 @@
 # ⚽ Soccer Quiz
 
+[![Tests](https://github.com/1ftekhar/soccer-quiz/actions/workflows/tests.yml/badge.svg)](https://github.com/1ftekhar/soccer-quiz/actions/workflows/tests.yml)
+
 A full-stack web app for testing your Premier League knowledge. The questions adapt to how
 well you're doing: get three right in a row and they get harder; get one wrong and they get
 easier.
