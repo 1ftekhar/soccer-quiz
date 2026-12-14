@@ -48,7 +48,11 @@ get three right in a row and they get harder; get one wrong and they get easier.
    ```bash
    alembic upgrade head
    ```
-6. Start the API:
+6. Load the sample questions (safe to run more than once):
+   ```bash
+   python -m scripts.seed
+   ```
+7. Start the API:
    ```bash
    uvicorn app.main:app --reload
    ```
