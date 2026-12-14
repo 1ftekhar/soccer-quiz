@@ -1,14 +1,25 @@
-// Logged-in only (see ProtectedRoute in App.jsx). For now it lists the
-// categories from the API; in Step 12 it becomes the category picker.
+// The category picker: the whole league, or one club. Picking one starts a quiz.
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
 
+// Shared card styles, with no background colour: each button adds its own.
+// (Two classes that set the same thing, like bg-white and bg-pitch-700, don't
+// combine: whichever comes later in Tailwind's CSS wins, whatever order you
+// write them in. So never put both on one element.)
+const cardBase =
+  "w-full rounded-xl border-2 border-transparent p-5 text-left shadow-sm transition-colors disabled:opacity-60";
+const leagueCardClass = `${cardBase} bg-pitch-700 text-white hover:border-pitch-900`;
+const teamCardClass = `${cardBase} bg-white hover:border-pitch-600`;
+
 export default function PlayPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [leagues, setLeagues] = useState(null); // null = still loading
   const [error, setError] = useState(null);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     let ignore = false; // true if the page goes away before the reply arrives
@@ -24,27 +35,53 @@ export default function PlayPage() {
     };
   }, []);
 
+  async function startQuiz(leagueId, teamId = null) {
+    setStarting(true);
+    setError(null);
+    try {
+      const { quiz } = await api("/quizzes", {
+        method: "POST",
+        json: { league_id: leagueId, team_id: teamId },
+      });
+      navigate(`/quiz/${quiz.id}`);
+    } catch (err) {
+      setError(err.message);
+      setStarting(false);
+    }
+  }
+
   return (
     <section>
       <h1 className="text-3xl font-bold text-pitch-900">Hi {user.username}, pick a category</h1>
-      <p className="mt-2 text-slate-600">The quiz itself arrives in the next step.</p>
+      <p className="mt-2 text-slate-600">10 questions. Everyone starts on easy.</p>
 
-      <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
-        {error && <p className="rounded-md bg-red-50 p-3 text-red-700">{error}</p>}
-        {!error && leagues === null && <p className="text-slate-500">Loading…</p>}
-        {leagues?.map((league) => (
-          <div key={league.id}>
-            <p className="font-medium">{league.name}</p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {league.teams.map((team) => (
-                <li key={team.id} className="rounded-full bg-pitch-100 px-3 py-1 text-sm text-pitch-800">
-                  {team.name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {error && <p className="mt-6 rounded-md bg-red-50 p-3 text-red-700">{error}</p>}
+      {!error && leagues === null && <p className="mt-6 text-slate-500">Loading…</p>}
+
+      {leagues?.map((league) => (
+        <div key={league.id} className="mt-8">
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => startQuiz(league.id)}
+            className={leagueCardClass}
+          >
+            <span className="text-xl font-bold">🏆 Whole {league.name}</span>
+            <span className="mt-1 block text-sm text-pitch-100">Questions about every club and the league's history</span>
+          </button>
+
+          <h2 className="mt-6 text-sm font-semibold uppercase tracking-wide text-slate-500">Or pick a club</h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {league.teams.map((team) => (
+              <li key={team.id}>
+                <button type="button" disabled={starting} onClick={() => startQuiz(league.id, team.id)} className={teamCardClass}>
+                  <span className="font-semibold text-slate-800">{team.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

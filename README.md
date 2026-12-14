@@ -161,6 +161,17 @@ lives in the `quiz_sessions` table, not in the browser:
 Each answer is processed in **one database transaction**: the saved answer, the new state
 and the next question are stored together, or not at all.
 
+**In the frontend,** three pages make up a quiz:
+- `/play` ([`PlayPage`](frontend/src/pages/PlayPage.jsx)) is the category picker: the
+  whole league or one club.
+- `/quiz/:id` ([`QuizPage`](frontend/src/pages/QuizPage.jsx)) shows one question at a time,
+  then right or wrong, the points and any level change. It loads the current question from
+  the server, so refreshing mid-quiz carries on where you were.
+- `/quiz/:id/results` ([`ResultsPage`](frontend/src/pages/ResultsPage.jsx)) shows the score,
+  correct answers and levels reached.
+
+The browser never decides anything: it shows what the API returns.
+
 ## Leaderboard
 
 `GET /leaderboard` (no login needed) lists each player's **best** finished quiz, highest
@@ -266,7 +277,8 @@ into readable messages.
 │       ├── api.js       # helper for every backend call
 │       ├── AuthContext.jsx # who is logged in, shared with every page
 │       ├── index.css    # Tailwind and the app's colours
-│       ├── components/  # reusable pieces (NavBar, AuthForm, ProtectedRoute)
+│       ├── components/  # reusable pieces (NavBar, AuthForm, ProtectedRoute,
+│       │                #   QuizStatus, QuestionCard, AnswerFeedback, LevelBadge)
 │       └── pages/       # one file per page
 └── README.md
 ```

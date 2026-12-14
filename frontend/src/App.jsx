@@ -8,7 +8,9 @@ import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PlayPage from "./pages/PlayPage.jsx";
+import QuizPage from "./pages/QuizPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
+import ResultsPage from "./pages/ResultsPage.jsx";
 
 export default function App() {
   return (
@@ -28,6 +30,23 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <PlayPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* ":quizId" is a URL parameter, read with useParams() */}
+          <Route
+            path="/quiz/:quizId"
+            element={
+              <ProtectedRoute>
+                <QuizPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/quiz/:quizId/results"
+            element={
+              <ProtectedRoute>
+                <ResultsPage />
               </ProtectedRoute>
             }
           />
