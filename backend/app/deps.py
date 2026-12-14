@@ -1,0 +1,47 @@
+"""Reusable FastAPI dependencies.
+
+An endpoint asks for one by naming it as a parameter type, for example:
+    def my_endpoint(db: DbSession, user: CurrentUser): ...
+FastAPI runs the dependency first and passes in the result.
+"""
+
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import User
+from app.security import decode_access_token
+
+# "Give me a database session."
+DbSession = Annotated[Session, Depends(get_db)]
+
+# Reads the token from the "Authorization: Bearer <token>" header.
+# tokenUrl tells the /docs page where to log in (its "Authorize" button).
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+def get_current_user(db: DbSession, token: Annotated[str, Depends(oauth2_scheme)]) -> User:
+    """Returns the logged-in user, or responds 401 if the token isn't valid."""
+    not_authenticated = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},  # the standard reply for a bad token
+    )
+    try:
+        user_id = decode_access_token(token)
+    except jwt.InvalidTokenError:
+        raise not_authenticated
+
+    # The token could belong to a user that has since been deleted.
+    user = db.get(User, user_id)
+    if user is None:
+        raise not_authenticated
+    return user
+
+
+# "Give me the logged-in user." Any endpoint using this requires a valid token.
+CurrentUser = Annotated[User, Depends(get_current_user)]

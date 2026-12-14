@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     database_url: str
     test_database_url: str
 
+    # Secret used to sign login tokens. Anyone who knows it can create
+    # valid tokens, so it must stay private (it lives in .env, not in git).
+    jwt_secret_key: str
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         # .env also holds POSTGRES_* values meant for Docker, so ignore extras.

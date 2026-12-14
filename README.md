@@ -22,9 +22,10 @@ get three right in a row and they get harder; get one wrong and they get easier.
 
 ## Getting started
 
-1. Create your local settings file:
+1. Create your local settings file, then set `JWT_SECRET_KEY` in it to a long random value:
    ```bash
    cp .env.example .env
+   python3.15 -c "import secrets; print(secrets.token_hex(32))"
    ```
 2. Start the database:
    ```bash
@@ -69,6 +70,39 @@ Tests use a separate `soccer_quiz_test` database, so they never touch your devel
 Before the tests run, the test database is rebuilt with the real Alembic migrations, and each
 test runs inside a transaction that is rolled back afterwards, so tests can't affect each other.
 
+## Authentication
+
+| Endpoint | What it does |
+|---|---|
+| `POST /auth/register` | `{"username", "password"}` → creates an account (`409` if the name is taken) |
+| `POST /auth/login` | form fields `username`, `password` → `{"access_token", "token_type": "bearer"}` |
+| `GET /auth/me` | returns the logged-in user (needs the token) |
+
+**Passwords** are hashed with **Argon2** before storage. Argon2 is deliberately slow and
+salted, so a stolen database doesn't reveal passwords, and identical passwords produce
+different hashes.
+
+**Tokens** are **JWTs** (JSON Web Tokens). A JWT has three parts, `header.payload.signature`:
+- the payload says who the user is (`sub`) and when the token expires (`exp`, 60 minutes);
+- the signature is made with a secret key only the server knows (`JWT_SECRET_KEY`).
+
+The payload is readable by anyone (it's only base64-encoded, not encrypted), but it can't be
+*changed* without breaking the signature. So the server can trust a token without looking
+anything up: it just checks the signature and the expiry. The client sends it on every
+request as `Authorization: Bearer <token>`.
+
+**Where the frontend stores the token: a tradeoff.** This app keeps the token in the
+browser's `localStorage`, which is simple and works well with a separate API. The downside is
+that any JavaScript on the page can read `localStorage`, so if an attacker ever injected a
+script (an XSS bug), they could steal the token. The more secure alternative is an
+**HttpOnly cookie**, which JavaScript can't read at all; but cookies are sent automatically by
+the browser, which brings in CSRF protection and cross-origin cookie settings. For a portfolio
+project, `localStorage` plus React's built-in escaping of rendered text (which prevents most
+XSS) and short-lived tokens is a reasonable balance.
+
+To try it in the browser: open http://localhost:8000/docs, register with `POST /auth/register`,
+then click **Authorize** and log in. `GET /auth/me` will now work.
+
 ## Database schema
 
 | Table           | What it stores |
@@ -111,10 +145,21 @@ _Frontend steps will be added as the project grows._
 │   │   ├── main.py      # creates the FastAPI app and its endpoints
 │   │   ├── config.py    # reads settings from .env / environment variables
 │   │   ├── database.py  # database connection and per-request sessions
-│   │   └── models.py    # the database tables, as Python classes
+│   │   ├── models.py    # the database tables, as Python classes
+│   │   ├── schemas.py   # shapes of the JSON the API accepts and returns
+│   │   ├── security.py  # password hashing and JWT tokens
+│   │   ├── deps.py      # shared dependencies (DB session, current user)
+│   │   └── routers/
+│   │       └── auth.py  # /auth/register, /auth/login, /auth/me
+│   ├── scripts/
+│   │   ├── seed.py      # loads the sample questions (safe to re-run)
+│   │   └── seed_data.py # the 50 sample questions
 │   └── tests/
 │       ├── conftest.py  # shared test setup (test database, test client)
 │       ├── test_health.py
-│       └── test_models.py
+│       ├── test_models.py
+│       ├── test_seed.py
+│       ├── test_security.py
+│       └── test_auth.py
 └── README.md
 ```

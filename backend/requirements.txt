@@ -10,6 +10,11 @@ sqlalchemy==2.1.10            # talks to the database using Python classes
 psycopg[binary]==3.3.10       # the PostgreSQL driver SQLAlchemy uses underneath
 alembic==1.20.1               # database migrations (versioned schema changes)
 
+# --- Auth ---
+pwdlib[argon2]==0.4.2         # password hashing (Argon2)
+pyjwt==2.15.1                 # creates and checks JSON Web Tokens
+python-multipart==0.0.34      # lets FastAPI read the login form
+
 # --- Settings ---
 pydantic-settings==2.16.4     # reads settings from .env / environment variables
 
