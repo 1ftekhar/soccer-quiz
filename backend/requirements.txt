@@ -8,6 +8,7 @@ uvicorn[standard]==0.56.0     # the server that runs the FastAPI app
 # --- Database ---
 sqlalchemy==2.1.10            # talks to the database using Python classes
 psycopg[binary]==3.3.10       # the PostgreSQL driver SQLAlchemy uses underneath
+alembic==1.20.1               # database migrations (versioned schema changes)
 
 # --- Settings ---
 pydantic-settings==2.16.4     # reads settings from .env / environment variables

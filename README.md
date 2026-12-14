@@ -44,7 +44,11 @@ get three right in a row and they get harder; get one wrong and they get easier.
    source .venv/bin/activate
    pip install -r requirements.txt
    ```
-5. Start the API:
+5. Create the database tables (run again whenever new migrations are added):
+   ```bash
+   alembic upgrade head
+   ```
+6. Start the API:
    ```bash
    uvicorn app.main:app --reload
    ```
@@ -58,6 +62,32 @@ With the database running and the virtual environment active, from `backend/`:
 pytest -v
 ```
 Tests use a separate `soccer_quiz_test` database, so they never touch your development data.
+Before the tests run, the test database is rebuilt with the real Alembic migrations, and each
+test runs inside a transaction that is rolled back afterwards, so tests can't affect each other.
+
+## Database schema
+
+| Table           | What it stores |
+|-----------------|----------------|
+| `users`         | Accounts: username and password **hash** (never the password itself) |
+| `leagues`       | Competitions (Premier League in v1) |
+| `teams`         | Clubs, each belonging to a league |
+| `questions`     | Question text, 4 options, correct option, team (empty = league-wide), current `difficulty` and original `seed_difficulty` |
+| `quiz_sessions` | One quiz attempt: category, current level, streak, score, progress, status |
+| `answers`       | Every answer given, with the question's difficulty and player's level **at that moment** and the time taken |
+
+`answers` is designed for future automatic difficulty tuning: because it records the
+difficulty at the time of answering, a question's difficulty can be changed later without
+making older answers misleading.
+
+### Changing the schema
+
+1. Edit `backend/app/models.py`.
+2. Generate a migration: `alembic revision --autogenerate -m "describe the change"`
+3. **Read the generated file** in `backend/alembic/versions/` and fix anything wrong.
+4. Apply it: `alembic upgrade head`
+
+A test (`test_migrations_match_the_models`) fails if the models and migrations ever disagree.
 
 _Frontend steps will be added as the project grows._
 
@@ -71,12 +101,16 @@ _Frontend steps will be added as the project grows._
 ├── backend/
 │   ├── requirements.txt # pinned Python packages
 │   ├── pytest.ini       # pytest settings
+│   ├── alembic.ini      # Alembic (migrations) settings
+│   ├── alembic/versions/ # migration files: each one is a versioned schema change
 │   ├── app/
 │   │   ├── main.py      # creates the FastAPI app and its endpoints
 │   │   ├── config.py    # reads settings from .env / environment variables
-│   │   └── database.py  # database connection and per-request sessions
+│   │   ├── database.py  # database connection and per-request sessions
+│   │   └── models.py    # the database tables, as Python classes
 │   └── tests/
 │       ├── conftest.py  # shared test setup (test database, test client)
-│       └── test_health.py
+│       ├── test_health.py
+│       └── test_models.py
 └── README.md
 ```
