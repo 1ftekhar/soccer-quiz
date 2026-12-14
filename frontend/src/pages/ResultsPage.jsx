@@ -79,7 +79,8 @@ export default function ResultsPage() {
           Play again
         </Link>
         <Link
-          to="/leaderboard"
+          // Opens the leaderboard for the category just played.
+          to={quiz.team_id ? `/leaderboard?team_id=${quiz.team_id}` : `/leaderboard?league_id=${quiz.league_id}`}
           className="rounded-md border border-pitch-700 px-5 py-2.5 font-semibold text-pitch-700 hover:bg-pitch-100"
         >
           See the leaderboard

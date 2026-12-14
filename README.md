@@ -187,6 +187,11 @@ score first. On a tie, whoever reached the score first ranks higher.
 ORDER BY score DESC, finished_at ASC)` numbers each player's quizzes from best to worst, and
 only the rows numbered 1 are kept, so one player can't fill the whole board.
 
+**In the frontend,** [`LeaderboardPage`](frontend/src/pages/LeaderboardPage.jsx) has a
+category dropdown. The chosen filter is stored in the URL (`/leaderboard?team_id=2`), so a
+filtered view can be shared and bookmarked, the Back button works, and the results page
+links straight to the board for the category just played.
+
 ## Database schema
 
 | Table           | What it stores |
