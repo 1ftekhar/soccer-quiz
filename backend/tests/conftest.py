@@ -4,7 +4,7 @@ Fixtures defined here can be used by any test just by naming them as a
 parameter, e.g. `def test_something(client): ...`.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.main import app
+from scripts.seed import seed
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -71,3 +72,32 @@ def client(db: Session) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()  # undo the swap after each test
+
+
+@pytest.fixture
+def seeded(db: Session) -> Session:
+    """The test database with the 50 sample questions loaded."""
+    seed(db)
+    return db
+
+
+@pytest.fixture
+def login_as(client: TestClient) -> Callable[[str], dict[str, str]]:
+    """Returns a function that registers + logs in a user and gives their auth header.
+
+    Usage:  headers = login_as("alex");  client.get("/auth/me", headers=headers)
+    """
+
+    def _login_as(username: str) -> dict[str, str]:
+        password = "test-password"
+        client.post("/auth/register", json={"username": username, "password": password})
+        token = client.post("/auth/login", data={"username": username, "password": password}).json()
+        return {"Authorization": f"Bearer {token['access_token']}"}
+
+    return _login_as
+
+
+@pytest.fixture
+def auth_headers(login_as: Callable[[str], dict[str, str]]) -> dict[str, str]:
+    """Auth header for a ready-made player called "player"."""
+    return login_as("player")

@@ -130,6 +130,30 @@ The rules live in one file, [`backend/app/quiz_engine.py`](backend/app/quiz_engi
   question's points.
 - At the end you see your score, the level you finished on, and the **highest level** you reached.
 
+## Playing a quiz (API)
+
+All quiz endpoints need the login token.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /quizzes` | `{"league_id", "team_id"?}` → creates a quiz and returns it with the first question |
+| `GET /quizzes/{id}/question` | the question currently on screen (safe after a page refresh) |
+| `POST /quizzes/{id}/answer` | `{"question_id", "chosen_option": "A"–"D"}` → right or wrong, the correct option, points, new state, next question |
+| `GET /quizzes/{id}` | the quiz's state and results, including how many answers were correct |
+
+**The server is the referee.** The quiz state (level, streak, score, current question)
+lives in the `quiz_sessions` table, not in the browser:
+- questions are sent **without** the correct answer, which is revealed only after answering;
+- the score is calculated only on the server, using the rules in `quiz_engine.py`;
+- an answer must be for the **current** question (otherwise `409`), so questions can't be
+  skipped, re-answered or answered twice by a double-click (the quiz row is locked while
+  an answer is processed);
+- the time taken is measured by the server, from when the question was sent;
+- someone else's quiz returns `404`, so its existence isn't revealed.
+
+Each answer is processed in **one database transaction**: the saved answer, the new state
+and the next question are stored together, or not at all.
+
 ## Database schema
 
 | Table           | What it stores |
@@ -179,7 +203,8 @@ _Frontend steps will be added as the project grows._
 │   │   ├── quiz_engine.py # the quiz rules: levels, streaks, points (pure functions)
 │   │   └── routers/
 │   │       ├── auth.py  # /auth/register, /auth/login, /auth/me
-│   │       └── categories.py # /categories
+│   │       ├── categories.py # /categories
+│   │       └── quizzes.py   # /quizzes: start, question, answer, summary
 │   ├── scripts/
 │   │   ├── seed.py      # loads the sample questions (safe to re-run)
 │   │   └── seed_data.py # the 50 sample questions
@@ -191,6 +216,7 @@ _Frontend steps will be added as the project grows._
 │       ├── test_security.py
 │       ├── test_auth.py
 │       ├── test_categories.py
-│       └── test_quiz_engine.py
+│       ├── test_quiz_engine.py
+│       └── test_quizzes.py
 └── README.md
 ```

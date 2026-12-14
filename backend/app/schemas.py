@@ -9,8 +9,11 @@ automatically) and to build the /docs page.
 """
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.quiz_engine import QUESTIONS_PER_QUIZ
 
 
 # --- Auth ---------------------------------------------------------------------
@@ -53,3 +56,65 @@ class LeagueOut(BaseModel):
     id: int
     name: str
     teams: list[TeamOut]  # Pydantic reads league.teams and converts each Team
+
+
+# --- Quizzes ------------------------------------------------------------------
+class QuizStart(BaseModel):
+    league_id: int
+    team_id: int | None = None  # leave out for a whole-league quiz
+
+
+class QuestionOut(BaseModel):
+    """A question as the player sees it. There is deliberately no correct answer here."""
+
+    id: int
+    text: str
+    difficulty: str
+    options: dict[str, str]  # {"A": "...", "B": "...", "C": "...", "D": "..."}
+
+
+class QuizOut(BaseModel):
+    """The state of one quiz."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    league_id: int
+    team_id: int | None
+    status: str
+    current_level: str
+    highest_level: str
+    streak: int
+    score: int
+    questions_answered: int
+    total_questions: int = QUESTIONS_PER_QUIZ
+    started_at: datetime
+    finished_at: datetime | None
+
+
+class QuizWithQuestion(BaseModel):
+    """Returned when a quiz starts: the new quiz and its first question."""
+
+    quiz: QuizOut
+    question: QuestionOut
+
+
+class AnswerIn(BaseModel):
+    question_id: int
+    # Literal: only these exact values are accepted; anything else gets a 422.
+    chosen_option: Literal["A", "B", "C", "D"]
+
+
+class AnswerResult(BaseModel):
+    is_correct: bool
+    correct_option: str  # safe to reveal now that the player has answered
+    points_earned: int
+    level_change: Literal["up", "down"] | None
+    quiz: QuizOut
+    next_question: QuestionOut | None  # None when the quiz has just finished
+
+
+class QuizSummary(QuizOut):
+    """A quiz plus how many answers were correct, for the results screen."""
+
+    correct_answers: int

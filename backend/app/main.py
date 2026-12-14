@@ -9,13 +9,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.deps import DbSession
-from app.routers import auth, categories
+from app.routers import auth, categories, quizzes
 
 app = FastAPI(title="Soccer Quiz API")
 
 # Each router is a group of related endpoints, kept in its own file.
 app.include_router(auth.router)
 app.include_router(categories.router)
+app.include_router(quizzes.router)
 
 
 @app.get("/health", tags=["health"])
