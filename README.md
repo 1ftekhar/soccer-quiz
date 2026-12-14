@@ -154,6 +154,21 @@ lives in the `quiz_sessions` table, not in the browser:
 Each answer is processed in **one database transaction**: the saved answer, the new state
 and the next question are stored together, or not at all.
 
+## Leaderboard
+
+`GET /leaderboard` (no login needed) lists each player's **best** finished quiz, highest
+score first. On a tie, whoever reached the score first ranks higher.
+
+| Query parameter | Effect |
+|---|---|
+| `limit` | how many players to show: 1–100, default 10 |
+| `team_id` | only quizzes about that team |
+| `league_id` | only whole-league quizzes in that league |
+
+"Best per player" uses a SQL **window function**: `row_number() OVER (PARTITION BY user_id
+ORDER BY score DESC, finished_at ASC)` numbers each player's quizzes from best to worst, and
+only the rows numbered 1 are kept, so one player can't fill the whole board.
+
 ## Database schema
 
 | Table           | What it stores |
@@ -204,7 +219,8 @@ _Frontend steps will be added as the project grows._
 │   │   └── routers/
 │   │       ├── auth.py  # /auth/register, /auth/login, /auth/me
 │   │       ├── categories.py # /categories
-│   │       └── quizzes.py   # /quizzes: start, question, answer, summary
+│   │       ├── quizzes.py   # /quizzes: start, question, answer, summary
+│   │       └── leaderboard.py # /leaderboard
 │   ├── scripts/
 │   │   ├── seed.py      # loads the sample questions (safe to re-run)
 │   │   └── seed_data.py # the 50 sample questions
@@ -217,6 +233,7 @@ _Frontend steps will be added as the project grows._
 │       ├── test_auth.py
 │       ├── test_categories.py
 │       ├── test_quiz_engine.py
-│       └── test_quizzes.py
+│       ├── test_quizzes.py
+│       └── test_leaderboard.py
 └── README.md
 ```

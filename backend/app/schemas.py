@@ -118,3 +118,12 @@ class QuizSummary(QuizOut):
     """A quiz plus how many answers were correct, for the results screen."""
 
     correct_answers: int
+
+
+# --- Leaderboard --------------------------------------------------------------
+class LeaderboardEntry(BaseModel):
+    rank: int
+    username: str
+    score: int
+    highest_level: str
+    finished_at: datetime
