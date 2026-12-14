@@ -74,9 +74,10 @@ class League(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
 
-    # Python-only shortcut: league.teams gives a list of Team objects.
-    # (Relationships don't change the database, so they need no migration.)
-    teams: Mapped[list["Team"]] = relationship(back_populates="league")
+    # Python-only shortcut: league.teams gives a list of Team objects,
+    # sorted by name. (Relationships don't change the database, so they
+    # need no migration.)
+    teams: Mapped[list["Team"]] = relationship(back_populates="league", order_by="Team.name")
 
 
 class Team(Base):

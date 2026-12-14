@@ -103,6 +103,19 @@ XSS) and short-lived tokens is a reasonable balance.
 To try it in the browser: open http://localhost:8000/docs, register with `POST /auth/register`,
 then click **Authorize** and log in. `GET /auth/me` will now work.
 
+## Categories
+
+`GET /categories` (no login needed) lists every league with its teams, sorted by name.
+A player picks either a whole league or one team as their quiz category.
+
+```json
+[{"id": 1, "name": "Premier League",
+  "teams": [{"id": 1, "name": "Arsenal"}, {"id": 2, "name": "Liverpool"}, "..."]}]
+```
+
+The teams are loaded with `selectinload`, so the endpoint always runs exactly two queries,
+however many leagues there are. A test guards against the "N+1 queries" problem.
+
 ## Database schema
 
 | Table           | What it stores |
@@ -150,7 +163,8 @@ _Frontend steps will be added as the project grows._
 │   │   ├── security.py  # password hashing and JWT tokens
 │   │   ├── deps.py      # shared dependencies (DB session, current user)
 │   │   └── routers/
-│   │       └── auth.py  # /auth/register, /auth/login, /auth/me
+│   │       ├── auth.py  # /auth/register, /auth/login, /auth/me
+│   │       └── categories.py # /categories
 │   ├── scripts/
 │   │   ├── seed.py      # loads the sample questions (safe to re-run)
 │   │   └── seed_data.py # the 50 sample questions
@@ -160,6 +174,7 @@ _Frontend steps will be added as the project grows._
 │       ├── test_models.py
 │       ├── test_seed.py
 │       ├── test_security.py
-│       └── test_auth.py
+│       ├── test_auth.py
+│       └── test_categories.py
 └── README.md
 ```
