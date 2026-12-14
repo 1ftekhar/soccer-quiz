@@ -1,0 +1,19 @@
+# --- Secrets ---
+# The real .env holds passwords and keys. Never commit it.
+# .env.example (committed) shows which variables are needed.
+.env
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+
+# --- OS / editor clutter ---
+.DS_Store
+.vscode/
+.idea/

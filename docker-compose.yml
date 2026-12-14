@@ -1,0 +1,35 @@
+# Runs PostgreSQL in a container for local development.
+# Start:  docker compose up -d
+# Stop:   docker compose down        (keeps your data)
+# Reset:  docker compose down -v     (deletes all data, including the test DB)
+
+# A fixed project name, so containers and volumes keep the same names
+# even if this folder is moved or renamed.
+name: soccer-quiz
+
+services:
+  db:
+    image: postgres:17
+    container_name: soccer-quiz-db
+    environment:
+      # Values come from the .env file next to this one.
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      # "your Mac's port : the container's port"
+      - "5432:5432"
+    volumes:
+      # A named volume, so data survives when the container is removed.
+      - pgdata:/var/lib/postgresql/data
+      # SQL files in db/init run once, the first time the database is created.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Lets Docker (and later CI) know when Postgres is ready to accept connections.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
