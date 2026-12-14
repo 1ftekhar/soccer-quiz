@@ -116,6 +116,20 @@ A player picks either a whole league or one team as their quiz category.
 The teams are loaded with `selectinload`, so the endpoint always runs exactly two queries,
 however many leagues there are. A test guards against the "N+1 queries" problem.
 
+## Quiz rules
+
+The rules live in one file, [`backend/app/quiz_engine.py`](backend/app/quiz_engine.py), as
+**pure functions** (no database or web code), so they're easy to read and fully unit-tested.
+
+- Everyone starts on **easy**. A quiz is **10 questions**.
+- **3 correct answers in a row** move you up a level: easy → medium → hard.
+- A **wrong answer** moves you down a level (never below easy) and resets your streak.
+- Points for a correct answer: **easy 1, medium 2, hard 3**. The maximum score is 21.
+- If a category runs out of questions at your level, the next question comes from the
+  nearest level (the easier one first, if two are equally near). You score that
+  question's points.
+- At the end you see your score, the level you finished on, and the **highest level** you reached.
+
 ## Database schema
 
 | Table           | What it stores |
@@ -162,6 +176,7 @@ _Frontend steps will be added as the project grows._
 │   │   ├── schemas.py   # shapes of the JSON the API accepts and returns
 │   │   ├── security.py  # password hashing and JWT tokens
 │   │   ├── deps.py      # shared dependencies (DB session, current user)
+│   │   ├── quiz_engine.py # the quiz rules: levels, streaks, points (pure functions)
 │   │   └── routers/
 │   │       ├── auth.py  # /auth/register, /auth/login, /auth/me
 │   │       └── categories.py # /categories
@@ -175,6 +190,7 @@ _Frontend steps will be added as the project grows._
 │       ├── test_seed.py
 │       ├── test_security.py
 │       ├── test_auth.py
-│       └── test_categories.py
+│       ├── test_categories.py
+│       └── test_quiz_engine.py
 └── README.md
 ```
