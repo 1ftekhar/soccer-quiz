@@ -1,0 +1,17 @@
+# Exact versions ("pinned") so everyone, including CI, installs the same thing.
+# Install with:  pip install -r requirements.txt
+
+# --- Web framework ---
+fastapi==0.168.0
+uvicorn[standard]==0.56.0     # the server that runs the FastAPI app
+
+# --- Database ---
+sqlalchemy==2.1.10            # talks to the database using Python classes
+psycopg[binary]==3.3.10       # the PostgreSQL driver SQLAlchemy uses underneath
+
+# --- Settings ---
+pydantic-settings==2.16.4     # reads settings from .env / environment variables
+
+# --- Testing ---
+pytest==9.2.0
+httpx2==2.18.1                # needed by FastAPI's TestClient
