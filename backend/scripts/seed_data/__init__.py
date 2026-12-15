@@ -8,7 +8,10 @@ Each league file has:
 
 Rules for questions:
 - Use facts that won't go out of date: history, records, trophies, past seasons.
-  Avoid current managers, squads, or anything that could change.
+  Avoid current managers, squads, or anything that could change, including
+  "most ever" records that an active player could still break.
+- Every wrong option must be clearly wrong, yet believable.
+- Check every answer against a source (Wikipedia) before adding it.
 - `answer` must be exactly one of the four `options` (the seed script checks this).
 - Vary where the correct answer sits, so it isn't always option A.
 - Question texts must be unique across every league.

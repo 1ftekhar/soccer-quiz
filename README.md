@@ -1,10 +1,14 @@
-# ⚽ Soccer Quiz
+# ⏱️ Extra Time
+
+*Earn every second.*
 
 [![Tests](https://github.com/1ftekhar/soccer-quiz/actions/workflows/tests.yml/badge.svg)](https://github.com/1ftekhar/soccer-quiz/actions/workflows/tests.yml)
 
-A full-stack web app for testing your Premier League knowledge. The questions adapt to how
-well you're doing: get three right in a row and they get harder; get one wrong and they get
-easier.
+A full-stack football quiz across Europe's top five leagues. You have 90 seconds: every right
+answer earns an extra second, every wrong one costs a second, and the questions adapt to how
+well you're doing (three right in a row and they get harder; one wrong and they get easier).
+
+(The repository is still called `soccer-quiz`, its working title.)
 
 **▶ Live demo: https://soccer-quiz-dzp9.onrender.com**
 
@@ -13,19 +17,25 @@ easier.
 
 **Features**
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
-- Pick a category: a whole league (Premier League, La Liga, Bundesliga, Serie A, Ligue 1)
-  or one of 18 clubs. Categories without enough questions yet show as "coming soon"
+- Pick **Leagues or Teams**: a whole league (Premier League, La Liga, Bundesliga, Serie A,
+  Ligue 1) or one of 18 clubs
+- **979 questions**, at least 40 per league and per club (most have exactly 40), each one
+  fact-checked against Wikipedia
 - **Adaptive difficulty** across easy, medium and hard, with points to match
 - **Timed quizzes:** 90 seconds to answer as many as you can; a right answer adds a second,
   a wrong one takes a second away. Instant feedback, then a results screen
-- A leaderboard of each player's best score, filterable by category
+- A leaderboard of each player's best score per category, with a top-3 podium and **your own
+  position pinned** even when you're outside the top 20
+- **Animated everywhere:** every tap gives feedback, pages slide in, numbers count up, and the
+  results ring fills. All of it switches off for players who turn on "Reduce motion"
+- Built mobile-first, with a bottom tab bar within thumb reach
 - Every answer is logged, so question difficulty can be recalibrated automatically later
 
 ## Tech stack
 
 | Part      | Technology                                       |
 |-----------|--------------------------------------------------|
-| Frontend  | React 19 (Vite), React Router, Tailwind CSS      |
+| Frontend  | React 19 (Vite), React Router, Tailwind CSS 4, Motion (animations), self-hosted Inter + Newsreader fonts |
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
@@ -159,6 +169,42 @@ and the next question are stored together, or not at all. Because the server rem
 where you are, **refreshing the page mid-quiz carries on where you left off**
 (`GET /quizzes/{id}/question`).
 
+### The questions
+Each league has one data file in [`backend/scripts/seed_data/`](backend/scripts/seed_data/),
+with its clubs (name, short code and badge colour) and its questions. The seed script checks
+every file before writing anything, then adds only questions that aren't in the database yet,
+so it's safe to run on every deploy.
+
+The rules for writing questions are at the top of
+[`seed_data/__init__.py`](backend/scripts/seed_data/__init__.py). The main ones:
+- **Only facts that won't go out of date:** history, past finals, past seasons. Never current
+  squads or managers, and no "most ever" records that an active player could still break.
+- **Every wrong option must be clearly wrong,** yet believable.
+- **Every answer is checked against Wikipedia before it's added.** Drafts were dropped or
+  reworded when sources disagreed (for example, two pages giving different founding years),
+  or when a wrong option could also be argued correct.
+
+Tests check every file: four distinct options, the answer among them, unique texts across all
+leagues, and a mix of difficulties for each club.
+
+### Design and animation
+- **The look:** deep teal and terracotta on cream, with a serif typeface (Newsreader) for
+  headings and questions and Inter for everything else. The colours are defined once, as
+  Tailwind theme variables in [`index.css`](frontend/src/index.css).
+- **Reusable pieces** live in [`components/ui.jsx`](frontend/src/components/ui.jsx): the
+  pill-shaped `Button` (with a springy press and a ripple), `TextField` (with a show-password
+  eye), `SegmentedToggle` (a highlight that slides) and `BottomSheet`.
+- **Two animation tools, each where it fits:**
+  - **CSS** for small, instant effects: button presses, ripples, the shake on a wrong answer,
+    the logo's sweeping clock ring.
+  - **[Motion](https://motion.dev)** for anything CSS can't do well: animating something
+    **as it leaves** the screen (`AnimatePresence`), highlights that glide between items
+    (`layoutId`), lists that appear one row at a time (`staggerChildren`), and numbers that
+    count up.
+- **Reduced motion is respected.** If a device has "Reduce motion" turned on, Motion skips its
+  animations (`MotionConfig reducedMotion="user"`) and a CSS media query does the same for the
+  CSS ones: everything still works, it just changes instantly.
+
 ### Authentication
 **Passwords** are hashed with **Argon2** before they're stored. Argon2 is deliberately slow
 and salted, so a stolen database doesn't reveal passwords, and identical passwords get
@@ -189,9 +235,14 @@ row_number() OVER (PARTITION BY user_id ORDER BY score DESC, finished_at ASC)
 ```
 
 This numbers each player's quizzes from best to worst; only the rows numbered 1 are kept. On
-a tie, whoever reached the score first ranks higher. In the frontend the category filter is
-stored in the URL (`/leaderboard?team_id=2`), so filtered views can be shared, bookmarked and
-reached with the Back button.
+a tie, whoever reached the score first ranks higher. A second `row_number()` over those best
+scores gives each player a **rank**, and both `/leaderboard` and `/leaderboard/me` read from
+that same query, so the list and "your position" can never disagree.
+
+In the frontend the category filter is stored in the URL (`/leaderboard?team_id=2`), so
+filtered views can be shared, bookmarked and reached with the Back button. Your own row is
+pinned to the bottom of the screen, and hides itself (using an `IntersectionObserver`) when
+your real row is already visible.
 
 ## API reference
 
@@ -336,6 +387,11 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
 | **Migrations and seed run at container start** | A deploy can never run new code against an old schema; no manual steps | Fine for one instance; with many instances, migrations would move to a separate release step |
 | **Infrastructure as code (`render.yaml`)** | The setup is reviewed, versioned and reproducible; the secret is generated by the platform | Tied to Render's Blueprint format |
 | **Deploy only after CI passes** | Failing tests or a broken image can never reach the live site | A deploy waits a few minutes for CI |
+| **CSS for small effects, Motion for the rest** | CSS is free and instant for presses and shakes; Motion handles exit animations and shared-element moves that CSS can't | One more dependency for the browser to download |
+| **Respect "Reduce motion"** | Animation can cause discomfort for some people; the setting is an accessibility need, not a preference | Every animation has to be checked twice, with the setting on and off |
+| **View and filter state in the URL** | Back, refresh and shared links all show the same view | The URL and the screen must be kept in step (small helper functions do it) |
+| **Self-hosted fonts** | No request to a third-party font service, so no tracking and no extra connection | The font files are part of the app's own download |
+| **Questions as code, verified before merging** | Content is reviewed like code, versioned in git and loaded the same way everywhere | Adding questions needs a commit and a deploy (an admin page would remove that) |
 
 ## Future work
 
@@ -399,9 +455,12 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
         ├── App.jsx           # layout and routes (which URL shows which page)
         ├── api.js            # helper for every backend call (adds the token, handles errors)
         ├── AuthContext.jsx   # who is logged in, shared with every page
-        ├── index.css         # Tailwind and the app's colours
-        ├── components/       # NavBar, AuthForm, ProtectedRoute, QuizStatus,
-        │                     #   QuestionCard, AnswerFeedback, LevelBadge
+        ├── index.css         # Tailwind theme (colours, fonts) and CSS animations
+        ├── useCountdown.js   # the ticking clock shown during a quiz
+        ├── components/       # ui.jsx (Button, TextField, toggle, sheet), TabBar, Logo,
+        │                     #   AuthForm, ProtectedRoute, QuizStatus, QuestionCard,
+        │                     #   AnswerFeedback, ScoreRing, CountUp, LevelBadge,
+        │                     #   ClubBadge, Avatar
         └── pages/            # Home, Login, Register, Play, Quiz, Results,
                               #   Leaderboard, NotFound
 ```
