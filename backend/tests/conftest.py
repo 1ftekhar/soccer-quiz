@@ -22,6 +22,8 @@ from scripts.seed import seed
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 # Tests use their own database, so they can never damage development data.
+if not settings.test_database_url:
+    raise RuntimeError("Set TEST_DATABASE_URL (in .env, or as an environment variable) to run the tests.")
 test_engine = create_engine(settings.test_database_url)
 
 
