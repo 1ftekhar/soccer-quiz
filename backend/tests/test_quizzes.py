@@ -25,6 +25,25 @@ def team_id(db, name):
     return db.scalar(select(Team.id).where(Team.name == name))
 
 
+def small_liverpool_pool(db):
+    """Retires all but 3 easy, 4 medium and 3 hard Liverpool questions.
+
+    The real seed data grows over time, so tests that need a category to
+    run out build their own small pool instead of relying on its size.
+    """
+    keep = {"easy": 3, "medium": 4, "hard": 3}
+    questions = db.scalars(
+        select(Question).where(Question.team_id == team_id(db, "Liverpool")).order_by(Question.id)
+    ).all()
+    for question in questions:
+        if keep[question.difficulty] > 0:
+            keep[question.difficulty] -= 1
+        else:
+            question.is_active = False
+    db.commit()
+    return team_id(db, "Liverpool")
+
+
 def start(client, headers, league, team=None):
     return client.post("/quizzes", json={"league_id": league, "team_id": team}, headers=headers)
 
@@ -261,8 +280,8 @@ def test_quiz_goes_on_past_ten_questions(client, seeded, auth_headers):
 
 
 def test_quiz_ends_early_when_a_category_runs_out_of_questions(client, seeded, auth_headers):
-    # Liverpool has 10 questions. A fast player can answer them all in time.
-    body = start(client, auth_headers, league_id(seeded), team_id(seeded, "Liverpool")).json()
+    # A 10-question pool: a fast player can answer them all in time.
+    body = start(client, auth_headers, league_id(seeded), small_liverpool_pool(seeded)).json()
     quiz_id, question = body["quiz"]["id"], body["question"]
 
     for _ in range(10):
@@ -284,9 +303,9 @@ def test_no_question_is_repeated_within_a_quiz(client, seeded, auth_headers):
 
 
 def test_falls_back_to_nearest_level_when_a_level_runs_out(client, seeded, auth_headers):
-    # Liverpool has 3 easy, 4 medium and 3 hard questions. A perfect run asks
+    # A pool of 3 easy, 4 medium and 3 hard questions. A perfect run asks
     # 3 easy, 3 medium, 3 hard... and the 10th must be the last medium one.
-    liverpool = team_id(seeded, "Liverpool")
+    liverpool = small_liverpool_pool(seeded)
     body = start(client, auth_headers, league_id(seeded), liverpool).json()
     quiz_id, question = body["quiz"]["id"], body["question"]
 
