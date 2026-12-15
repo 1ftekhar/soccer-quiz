@@ -82,6 +82,13 @@ def test_other_files_in_dist_are_served(server):
     assert server.get("/robots.txt").text == "User-agent: *"
 
 
+@pytest.mark.parametrize("path", ["/favicon.ico", "/images/logo.png", "/assets/missing.js"])
+def test_missing_files_are_a_404_not_the_react_page(server, path):
+    response = server.get(path)
+    assert response.status_code == 404
+    assert INDEX_HTML not in response.text
+
+
 @pytest.mark.parametrize("path", ["/../secret.env", "/%2e%2e/secret.env", "/assets/../../secret.env"])
 def test_files_outside_dist_cannot_be_reached(server, path):
     response = server.get(path)

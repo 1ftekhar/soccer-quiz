@@ -6,7 +6,9 @@ is built into plain files (frontend/dist) and this server does both jobs:
 
     /api/...     -> the API from app/main.py (unchanged, so the tests still apply)
     /assets/...  -> the built JavaScript and CSS
-    anything else -> a file in dist if one exists (e.g. /favicon.ico),
+    anything else -> a file in dist if one exists (e.g. /robots.txt);
+                     a 404 if it looks like a file (has an extension, like
+                     /favicon.ico) but doesn't exist;
                      otherwise index.html, so React Router can show the page
 
 Because the browser gets the page and the API from the same address, there is
@@ -18,7 +20,7 @@ Run it (from the backend folder, after `npm run build` in frontend/) with:
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -46,6 +48,11 @@ def create_server(frontend_dir: Path) -> FastAPI:
         requested = (frontend_dir / path).resolve()
         if requested.is_file() and requested.is_relative_to(frontend_dir):
             return FileResponse(requested)
+        # A missing file (e.g. /favicon.ico, /logo.png) is a real 404. Sending
+        # the HTML page instead would be a "success" with the wrong content,
+        # which hides broken links.
+        if Path(path).suffix:
+            raise HTTPException(status_code=404, detail="Not Found")
         # Any other path is a React page, like /leaderboard or /quiz/5.
         return FileResponse(index_html)
 
