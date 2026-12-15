@@ -42,6 +42,7 @@
   /* Right and wrong answers. */
   --color-right: #2f8f5b;
   --color-wrong: #b35f4c;
+  --color-card: #f2c94c; /* a referee's yellow card */
 }
 
 /* The whole app: cream background, dark ink text, Inter. */

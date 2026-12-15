@@ -2,8 +2,9 @@
 //
 // The screen moves through these states:
 //   loading  -> answering (question shown, options clickable)
-//            -> feedback  (right/wrong shown, a panel with "Next question")
-//            -> answering the next question ... or -> the results page
+//            -> feedback  (for a moment: GOAL! or a yellow card in the answer's box
+//                          and in the score bug, with the seconds won or lost)
+//            -> answering the next question, automatically ... or -> the results page
 // Each new question slides in from the right as the old one leaves to the left.
 //
 // All the rules run on the server, including the clock. This page shows the
@@ -13,11 +14,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api.js";
-import AnswerFeedback from "../components/AnswerFeedback.jsx";
 import QuestionCard from "../components/QuestionCard.jsx";
 import QuizStatus from "../components/QuizStatus.jsx";
 import { BottomSheet, Button } from "../components/ui.jsx";
 import useCountdown, { endsAtFrom } from "../useCountdown.js";
+
+// How long the feedback stays before the next question appears.
+const NEXT_AFTER_RIGHT_MS = 1100;
+const NEXT_AFTER_WRONG_MS = 1800;
 
 export default function QuizPage() {
   const { quizId } = useParams(); // the :quizId part of the URL
@@ -30,8 +34,8 @@ export default function QuizPage() {
   const [result, setResult] = useState(null); // the API's reply to that answer
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const [timeChange, setTimeChange] = useState(null); // the last "+1s"/"−1s", for its float-up animation
   const [leaveOpen, setLeaveOpen] = useState(false); // the "Leave this quiz?" sheet
+  const [categoryName, setCategoryName] = useState(null); // "Arsenal" or "Premier League", for the score bug
 
   // Load the quiz and its current question. Because the server remembers
   // where the player is, this also works after a page refresh.
@@ -44,8 +48,12 @@ export default function QuizPage() {
           navigate(`/quiz/${quizId}/results`, { replace: true });
           return;
         }
-        const current = await api(`/quizzes/${quizId}/question`);
+        const [current, categories] = await Promise.all([api(`/quizzes/${quizId}/question`), api("/categories")]);
         if (!ignore) {
+          // The quiz only has ids; find the names in the category list.
+          const league = categories.find((l) => l.id === summary.league_id);
+          const team = league?.teams.find((t) => t.id === summary.team_id);
+          setCategoryName(team?.name ?? league?.name ?? null);
           setQuiz(summary);
           setEndsAt(endsAtFrom(summary.time_left_ms));
           setQuestion(current);
@@ -84,9 +92,6 @@ export default function QuizPage() {
       setResult(reply);
       setQuiz(reply.quiz);
       setEndsAt(endsAtFrom(reply.quiz.time_left_ms)); // the clock moved +1 s or -1 s
-      if (reply.seconds_change !== 0) {
-        setTimeChange({ key: question.id, seconds: reply.seconds_change });
-      }
     } catch (err) {
       // 409 "Time is up": the answer arrived too late to count.
       if (err.status === 409) {
@@ -99,15 +104,26 @@ export default function QuizPage() {
     }
   }
 
-  function handleNext() {
-    if (result.next_question === null) {
-      navigate(`/quiz/${quizId}/results`);
-      return;
-    }
-    setQuestion(result.next_question);
-    setChosen(null);
-    setResult(null);
-  }
+  // After an answer, move on by itself: a short pause to enjoy a goal, a
+  // little longer after a wrong answer so there's time to see the right one.
+  // (The clock keeps running meanwhile, so the pauses are kept short.)
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(
+      () => {
+        if (result.next_question === null) {
+          navigate(`/quiz/${quizId}/results`);
+          return;
+        }
+        setQuestion(result.next_question);
+        setChosen(null);
+        setResult(null);
+      },
+      result.is_correct ? NEXT_AFTER_RIGHT_MS : NEXT_AFTER_WRONG_MS,
+    );
+    // Cleanup: if the page closes during the pause, don't move on.
+    return () => clearTimeout(timer);
+  }, [result, quizId, navigate]);
 
   if (error) {
     return (
@@ -125,12 +141,12 @@ export default function QuizPage() {
   if (!quiz || !question || msLeft === null) {
     // Grey placeholders shaped like the screen, pulsing while it loads.
     return (
-      <div className="animate-pulse space-y-6" aria-label="Loading quiz">
-        <div className="h-10 rounded-full bg-sand/50" />
-        <div className="h-16 rounded-2xl bg-sand/50" />
-        <div className="grid grid-cols-2 gap-3">
+      <div aria-label="Loading quiz">
+        <div className="-mx-5 -mt-8 h-36 bg-teal-700" />
+        <div className="mt-6 animate-pulse space-y-2.5">
+          <div className="mb-5 h-16 rounded-2xl bg-sand/50" />
           {[0, 1, 2, 3].map((n) => (
-            <div key={n} className="h-28 rounded-3xl bg-sand/50" />
+            <div key={n} className="h-14 rounded-2xl bg-sand/50" />
           ))}
         </div>
       </div>
@@ -141,13 +157,13 @@ export default function QuizPage() {
   const questionNumber = result ? quiz.questions_answered : quiz.questions_answered + 1;
 
   return (
-    // Extra room at the bottom while the feedback panel covers it.
-    <section className={result ? "pb-36" : undefined}>
+    <section>
       <QuizStatus
         quiz={quiz}
+        categoryName={categoryName}
         questionNumber={questionNumber}
         msLeft={msLeft}
-        timeChange={timeChange}
+        result={result}
         onLeave={() => setLeaveOpen(true)}
       />
 
@@ -169,10 +185,6 @@ export default function QuizPage() {
             onAnswer={handleAnswer}
           />
         </motion.div>
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {result && <AnswerFeedback key={question.id} question={question} result={result} onNext={handleNext} />}
       </AnimatePresence>
 
       <BottomSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} label="Leave this quiz?">
