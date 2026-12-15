@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
+import ClubBadge from "../components/ClubBadge.jsx";
 
 // Shared card styles, with no background colour: each button adds its own.
 // (Two classes that set the same thing, like bg-white and bg-pitch-700, don't
@@ -62,20 +63,30 @@ export default function PlayPage() {
         <div key={league.id} className="mt-8">
           <button
             type="button"
-            disabled={starting}
+            // Categories without enough questions yet are shown, but can't be played.
+            disabled={starting || !league.playable}
             onClick={() => startQuiz(league.id)}
             className={leagueCardClass}
           >
             <span className="text-xl font-bold">🏆 Whole {league.name}</span>
-            <span className="mt-1 block text-sm text-pitch-100">Questions about every club and the league's history</span>
+            <span className="mt-1 block text-sm text-pitch-100">
+              {league.playable ? `${league.country} · every club and the league's history` : `${league.country} · coming soon`}
+            </span>
           </button>
 
           <h2 className="mt-6 text-sm font-semibold uppercase tracking-wide text-slate-500">Or pick a club</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {league.teams.map((team) => (
               <li key={team.id}>
-                <button type="button" disabled={starting} onClick={() => startQuiz(league.id, team.id)} className={teamCardClass}>
+                <button
+                  type="button"
+                  disabled={starting || !team.playable}
+                  onClick={() => startQuiz(league.id, team.id)}
+                  className={`${teamCardClass} flex items-center gap-3`}
+                >
+                  <ClubBadge team={team} />
                   <span className="font-semibold text-slate-800">{team.name}</span>
+                  {!team.playable && <span className="ml-auto text-xs text-slate-500">Coming soon</span>}
                 </button>
               </li>
             ))}

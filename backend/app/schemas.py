@@ -42,18 +42,21 @@ class Token(BaseModel):
 
 # --- Categories ---------------------------------------------------------------
 class TeamOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     name: str
+    short_name: str | None  # for the badge, e.g. "ARS"
+    colour: str | None  # the badge colour, e.g. "#EF0107"
+    question_count: int
+    playable: bool  # enough questions for a quiz? If not, show it as "coming soon"
 
 
 class LeagueOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     name: str
-    teams: list[TeamOut]  # Pydantic reads league.teams and converts each Team
+    country: str | None
+    question_count: int  # a league quiz uses all its questions, its clubs' included
+    playable: bool
+    teams: list[TeamOut]
 
 
 # --- Quizzes ------------------------------------------------------------------

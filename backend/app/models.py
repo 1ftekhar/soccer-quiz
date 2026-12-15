@@ -74,6 +74,10 @@ class League(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
+    country: Mapped[str | None] = mapped_column(String(50))
+    # Where the league appears in lists (1 = first), so the order is chosen,
+    # not alphabetical. Filled in by the seed script.
+    position: Mapped[int] = mapped_column(server_default="0")
 
     # Python-only shortcut: league.teams gives a list of Team objects,
     # sorted by name. (Relationships don't change the database, so they
@@ -89,6 +93,10 @@ class Team(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     league_id: Mapped[int] = mapped_column(ForeignKey("leagues.id"))
+    # For the club's badge on screen: a short code like "ARS" and its main
+    # colour. Stored here, so a new club needs no frontend change.
+    short_name: Mapped[str | None] = mapped_column(String(4))
+    colour: Mapped[str | None] = mapped_column(String(7))  # "#EF0107"
 
     league: Mapped[League] = relationship(back_populates="teams")
 

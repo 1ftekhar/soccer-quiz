@@ -13,7 +13,8 @@ easier.
 
 **Features**
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
-- Pick a category: the whole Premier League, or one club
+- Pick a category: a whole league (Premier League, La Liga, Bundesliga, Serie A, Ligue 1)
+  or one of 18 clubs. Categories without enough questions yet show as "coming soon"
 - **Adaptive difficulty** across easy, medium and hard, with points to match
 - **Timed quizzes:** 90 seconds to answer as many as you can; a right answer adds a second,
   a wrong one takes a second away. Instant feedback, then a results screen
@@ -28,7 +29,7 @@ easier.
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 228 tests against a real PostgreSQL test database |
+| Tests     | pytest: 212 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -76,7 +77,7 @@ python3.15 -m venv .venv              # first time only
 source .venv/bin/activate
 pip install -r requirements-dev.txt   # first time only (the app's packages plus test tools)
 alembic upgrade head                  # create or update the tables
-python -m scripts.seed                # load the 50 sample questions (safe to re-run)
+python -m scripts.seed                # load the leagues, clubs and questions (safe to re-run)
 uvicorn app.main:app --reload
 ```
 - Health check: http://localhost:8000/health
@@ -202,7 +203,7 @@ reached with the Back button.
 | POST | `/auth/register` | `{"username", "password"}` → create an account (`409` if the name is taken) |
 | POST | `/auth/login` | form fields `username`, `password` → `{"access_token", "token_type"}` |
 | GET | `/auth/me` 🔒 | The logged-in user |
-| GET | `/categories` | Leagues with their teams, for the category picker |
+| GET | `/categories` | Leagues (in order) with their teams, badge details, question counts and whether each is `playable` |
 | POST | `/quizzes` 🔒 | `{"league_id", "team_id"?}` → a new quiz plus its first question |
 | GET | `/quizzes/{id}/question` 🔒 | The current question (for a page refresh) |
 | POST | `/quizzes/{id}/answer` 🔒 | `{"question_id", "chosen_option": "A"–"D"}` → result, new state, next question |
@@ -215,8 +216,8 @@ reached with the Back button.
 | Table           | What it stores |
 |-----------------|----------------|
 | `users`         | Accounts: username and password **hash** (never the password itself) |
-| `leagues`       | Competitions (Premier League in v1) |
-| `teams`         | Clubs, each belonging to a league |
+| `leagues`       | Competitions: name, country, and position in lists |
+| `teams`         | Clubs, each belonging to a league, with a short code and colour for their badge |
 | `questions`     | Question text, 4 options, the correct option, team (empty = league-wide), current `difficulty`, original `seed_difficulty`, `is_active` |
 | `quiz_sessions` | One quiz attempt: category, mode (`timed`, or `classic` for version 1 games), deadline, current and highest level, streak, score, questions answered, current question, status |
 | `answers`       | Every answer: chosen option, right or wrong, the question's difficulty and the player's level **at that moment**, and the time taken |
@@ -240,7 +241,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-228 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+212 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast
@@ -254,7 +255,8 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
   - cheating attempts: answering the wrong question, answering after the quiz is finished,
     and reading another user's quiz;
   - a query-count test that catches N+1 queries;
-  - every seed question's data;
+  - every league file's data: well-formed questions, unique texts, club badges, and no
+    half-finished batches (a club has no questions yet, or at least 10 across all three levels);
   - the production server: page reloads, 404s for missing files, and blocking
     path-traversal attempts (e.g. `/%2e%2e/.env`);
   - the settings as the hosting platform provides them.
@@ -351,7 +353,6 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
   to medium, and a "hard" one that almost everyone gets right could move down. Comparing
   answers by `player_level_at_time` would separate "the question is hard" from "only weak
   players saw it".
-- **More leagues:** the schema and API already support them; only seed data is needed.
 - **HttpOnly cookie auth,** with refresh tokens and CSRF protection.
 - **Frontend tests** (Vitest and React Testing Library) and end-to-end tests (Playwright).
 - **A persistent paid database** (or regular backups), so accounts and scores survive the
@@ -388,8 +389,8 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
 │   │   ├── quiz_engine.py    # the quiz rules: levels, streaks, points (pure functions)
 │   │   └── routers/          # auth, categories, quizzes, leaderboard endpoints
 │   ├── scripts/
-│   │   ├── seed.py           # loads the sample questions (safe to re-run)
-│   │   └── seed_data.py      # the 50 sample questions
+│   │   ├── seed.py           # loads the quiz content (safe to re-run)
+│   │   └── seed_data/        # one file per league: its clubs and questions
 │   └── tests/                # pytest suite (conftest.py holds the shared setup)
 └── frontend/
     ├── vite.config.js        # Vite settings, including the /api proxy

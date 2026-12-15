@@ -18,6 +18,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.deps import CurrentUser, DbSession, Now
 from app.models import Answer, League, Question, QuizSession, Team, User
 from app.quiz_engine import (
+    MIN_QUESTIONS_TO_PLAY,
     QuizState,
     accepts_answers,
     apply_timed_answer,
@@ -41,10 +42,6 @@ router = APIRouter(prefix="/quizzes", tags=["quizzes"])
 QUIZ_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found")
 QUIZ_FINISHED = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This quiz is already finished")
 TIME_UP = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Time is up")
-
-# A category needs at least this many questions to be worth starting.
-# (A quiz ends early if a fast player answers every question in it.)
-MIN_QUESTIONS = 10
 
 
 # =============================================================================
@@ -182,10 +179,10 @@ def start_quiz(data: QuizStart, db: DbSession, user: CurrentUser, now: Now) -> Q
     available = db.scalar(
         select(func.count()).select_from(Question).where(category_filter(data.league_id, data.team_id))
     )
-    if available < MIN_QUESTIONS:
+    if available < MIN_QUESTIONS_TO_PLAY:
         raise HTTPException(
             status_code=409,
-            detail=f"This category has only {available} questions; a quiz needs {MIN_QUESTIONS}",
+            detail=f"This category has only {available} questions; a quiz needs {MIN_QUESTIONS_TO_PLAY}",
         )
 
     quiz = QuizSession(

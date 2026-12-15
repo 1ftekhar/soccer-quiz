@@ -2,8 +2,27 @@
 
 from sqlalchemy import event
 
-from app.models import League, Team
+from app.models import League, Question, Team
 from scripts.seed import seed
+
+
+def by_name(items):
+    return {item["name"]: item for item in items}
+
+
+def add_questions(db, league, count, team=None):
+    """Adds `count` easy questions to a league (or to one of its teams)."""
+    already = db.query(Question).count()  # so every new text is unique
+    for i in range(already, already + count):
+        db.add(
+            Question(
+                text=f"Test question {i}?",
+                option_a="a", option_b="b", option_c="c", option_d="d", correct_option="A",
+                league_id=league.id, team_id=team.id if team else None,
+                difficulty="easy", seed_difficulty="easy",
+            )
+        )
+    db.flush()
 
 
 def test_categories_is_empty_when_there_are_no_leagues(client):
@@ -13,21 +32,24 @@ def test_categories_is_empty_when_there_are_no_leagues(client):
     assert response.json() == []
 
 
-def test_categories_lists_seeded_league_and_teams(client, db):
+def test_categories_lists_the_five_leagues_in_order(client, db):
     seed(db)
 
     response = client.get("/categories")
 
     assert response.status_code == 200
     leagues = response.json()
-    assert len(leagues) == 1
-    assert leagues[0]["name"] == "Premier League"
+    assert [league["name"] for league in leagues] == ["Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1"]
     assert [team["name"] for team in leagues[0]["teams"]] == [
         "Arsenal",
+        "Brighton & Hove Albion",
+        "Chelsea",
         "Liverpool",
         "Manchester City",
         "Manchester United",
+        "Tottenham Hotspur",
     ]
+    assert sum(len(league["teams"]) for league in leagues) == 18
 
 
 def test_categories_response_shape(client, db):
@@ -35,13 +57,45 @@ def test_categories_response_shape(client, db):
 
     league = client.get("/categories").json()[0]
 
-    assert set(league) == {"id", "name", "teams"}
-    assert set(league["teams"][0]) == {"id", "name"}
+    assert set(league) == {"id", "name", "country", "question_count", "playable", "teams"}
+    assert set(league["teams"][0]) == {"id", "name", "short_name", "colour", "question_count", "playable"}
+    assert league["country"] == "England"
+    assert by_name(league["teams"])["Arsenal"]["short_name"] == "ARS"
 
 
-def test_categories_sorts_leagues_and_teams_by_name(client, db):
-    la_liga = League(name="La Liga")
-    premier = League(name="Premier League")
+def test_seeded_categories_are_playable_only_with_enough_questions(client, db):
+    seed(db)
+
+    leagues = by_name(client.get("/categories").json())
+
+    premier = leagues["Premier League"]
+    assert premier["question_count"] == 50  # a league quiz uses its clubs' questions too
+    assert premier["playable"] is True
+    teams = by_name(premier["teams"])
+    assert (teams["Arsenal"]["question_count"], teams["Arsenal"]["playable"]) == (10, True)
+    assert (teams["Chelsea"]["question_count"], teams["Chelsea"]["playable"]) == (0, False)  # coming soon
+    assert leagues["La Liga"]["playable"] is False
+
+
+def test_playable_needs_ten_active_questions(client, db):
+    league = League(name="Test League")
+    db.add(league)
+    db.flush()
+    add_questions(db, league, 9)
+
+    assert client.get("/categories").json()[0]["playable"] is False
+
+    add_questions(db, league, 1)
+    assert client.get("/categories").json()[0]["playable"] is True
+
+    db.query(Question).filter(Question.league_id == league.id).first().is_active = False  # retire one
+    db.flush()
+    assert client.get("/categories").json()[0]["playable"] is False
+
+
+def test_categories_sorts_leagues_by_position_and_teams_by_name(client, db):
+    la_liga = League(name="La Liga", position=2)
+    premier = League(name="Premier League", position=1)
     db.add_all([premier, la_liga])
     db.flush()
     db.add_all(
@@ -55,9 +109,9 @@ def test_categories_sorts_leagues_and_teams_by_name(client, db):
 
     leagues = client.get("/categories").json()
 
-    assert [league["name"] for league in leagues] == ["La Liga", "Premier League"]
-    assert [team["name"] for team in leagues[0]["teams"]] == ["Barcelona", "Sevilla"]
-    assert [team["name"] for team in leagues[1]["teams"]] == ["Chelsea"]
+    assert [league["name"] for league in leagues] == ["Premier League", "La Liga"]
+    assert [team["name"] for team in leagues[0]["teams"]] == ["Chelsea"]
+    assert [team["name"] for team in leagues[1]["teams"]] == ["Barcelona", "Sevilla"]
 
 
 def test_categories_does_not_need_login(client):
@@ -87,5 +141,6 @@ def test_categories_uses_a_fixed_number_of_queries(client, db):
     finally:
         event.remove(connection, "before_cursor_execute", count_statement)
 
-    # 1 query for the leagues + 1 for all their teams, however many leagues.
-    assert len(statements) == 2
+    # Leagues, all their teams, question counts per league and per team:
+    # 4 queries, however many leagues there are.
+    assert len(statements) == 4

@@ -102,7 +102,7 @@ def test_start_with_unknown_league(client, seeded, auth_headers):
 
 
 def test_start_with_team_from_another_league(client, seeded, auth_headers):
-    other = League(name="La Liga")
+    other = League(name="Test Other League")
     seeded.add(other)
     seeded.flush()
 

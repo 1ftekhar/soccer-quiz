@@ -31,6 +31,10 @@ STARTING_LEVEL = "easy"
 POINTS = {"easy": 1, "medium": 2, "hard": 3}
 CORRECT_IN_A_ROW_TO_LEVEL_UP = 3
 
+# A category needs at least this many questions to be playable. (A quiz
+# ends early if a fast player answers every question in it.)
+MIN_QUESTIONS_TO_PLAY = 10
+
 
 @dataclass(frozen=True)  # frozen: can't be changed after creation, only replaced
 class QuizState:

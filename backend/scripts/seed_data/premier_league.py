@@ -1,17 +1,16 @@
-"""Sample questions for the Soccer Quiz, as plain Python data.
+"""The Premier League: its clubs and questions. (Rules for questions: see __init__.py.)"""
 
-Rules for questions here:
-- Use facts that won't go out of date: history, records, trophies, past seasons.
-  Avoid current managers, squads, or anything that could change.
-- `answer` must be exactly one of the four `options` (the seed script checks this).
-- Vary where the correct answer sits, so it isn't always option A.
+LEAGUE = {"name": "Premier League", "country": "England", "position": 1}
 
-`team: None` means a league-wide question.
-"""
-
-LEAGUE = "Premier League"
-
-TEAMS = ["Arsenal", "Liverpool", "Manchester City", "Manchester United"]
+TEAMS = [
+    {"name": "Arsenal", "short_name": "ARS", "colour": "#EF0107"},
+    {"name": "Brighton & Hove Albion", "short_name": "BHA", "colour": "#0057B8"},
+    {"name": "Chelsea", "short_name": "CHE", "colour": "#034694"},
+    {"name": "Liverpool", "short_name": "LIV", "colour": "#C8102E"},
+    {"name": "Manchester City", "short_name": "MCI", "colour": "#6CABDD"},
+    {"name": "Manchester United", "short_name": "MUN", "colour": "#DA291C"},
+    {"name": "Tottenham Hotspur", "short_name": "TOT", "colour": "#132257"},
+]
 
 QUESTIONS = [
     # ----------------------------------------------------------- League-wide

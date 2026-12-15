@@ -3,44 +3,76 @@
 These run against the test database only; your development data isn't touched.
 """
 
+import re
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import func, select
 
 from app.models import League, Question, Team
+from app.quiz_engine import MIN_QUESTIONS_TO_PLAY
 from scripts.seed import check_question, seed
-from scripts.seed_data import QUESTIONS, TEAMS
+from scripts.seed_data import ALL_QUESTIONS, LEAGUES
+
+ALL_TEAMS = [team for data in LEAGUES for team in data.TEAMS]
+
+
+def league_id(data):
+    return data.LEAGUE["name"]
 
 
 # --- The data itself ----------------------------------------------------------
-@pytest.mark.parametrize("item", QUESTIONS, ids=lambda item: item["text"][:50])
-def test_every_question_is_well_formed(item):
-    check_question(item)  # raises ValueError if anything is wrong
+@pytest.mark.parametrize("data", LEAGUES, ids=league_id)
+def test_every_question_is_well_formed(data):
+    team_names = [team["name"] for team in data.TEAMS]
+    for item in data.QUESTIONS:
+        check_question(item, team_names)  # raises ValueError if anything is wrong
 
 
-def test_question_texts_are_unique():
-    texts = [item["text"] for item in QUESTIONS]
+def test_question_texts_are_unique_across_every_league():
+    texts = [item["text"] for item in ALL_QUESTIONS]
     assert len(texts) == len(set(texts))
 
 
-def test_every_category_has_enough_questions_for_a_full_quiz():
-    per_team = Counter(item["team"] for item in QUESTIONS)
-    for team in TEAMS:
-        assert per_team[team] >= 10, f"{team} has only {per_team[team]} questions"
-    # League-wide quizzes can use every question, so they always have enough.
+def test_the_five_leagues_in_order():
+    assert [data.LEAGUE["name"] for data in LEAGUES] == [
+        "Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1",
+    ]
+    assert [data.LEAGUE["position"] for data in LEAGUES] == [1, 2, 3, 4, 5]
 
 
-def test_every_category_has_all_three_difficulties():
-    for team in [None, *TEAMS]:
-        levels = {item["difficulty"] for item in QUESTIONS if item["team"] == team}
-        assert levels == {"easy", "medium", "hard"}, f"{team or 'League-wide'} is missing a level"
+def test_the_eighteen_clubs():
+    assert len(ALL_TEAMS) == 18
+    names = [team["name"] for team in ALL_TEAMS]
+    assert len(names) == len(set(names))
+
+
+@pytest.mark.parametrize("team", ALL_TEAMS, ids=lambda team: team["name"])
+def test_every_club_has_a_badge(team):
+    assert re.fullmatch(r"[A-Z]{2,4}", team["short_name"])
+    assert re.fullmatch(r"#[0-9A-F]{6}", team["colour"])
+
+
+@pytest.mark.parametrize("data", LEAGUES, ids=league_id)
+def test_each_club_has_no_questions_yet_or_a_full_set(data):
+    # "Coming soon" (none yet) is fine. A club with some questions needs
+    # enough to play, at all three levels: that catches a half-finished batch.
+    for team in [None, *(team["name"] for team in data.TEAMS)]:
+        items = [item for item in data.QUESTIONS if item["team"] == team]
+        if not items:
+            continue
+        label = team or f"{data.LEAGUE['name']} (league-wide)"
+        if team is not None:
+            assert len(items) >= MIN_QUESTIONS_TO_PLAY, f"{label} has only {len(items)} questions"
+        levels = {item["difficulty"] for item in items}
+        assert levels == {"easy", "medium", "hard"}, f"{label} is missing a level"
 
 
 def test_correct_answers_are_spread_across_positions():
-    positions = Counter(item["options"].index(item["answer"]) for item in QUESTIONS)
+    positions = Counter(item["options"].index(item["answer"]) for item in ALL_QUESTIONS)
     # Each of the 4 positions should be used for at least 15% of answers.
-    assert all(positions[i] >= len(QUESTIONS) * 0.15 for i in range(4)), positions
+    assert all(positions[i] >= len(ALL_QUESTIONS) * 0.15 for i in range(4)), positions
 
 
 def test_check_question_rejects_an_answer_that_is_not_an_option():
@@ -52,17 +84,62 @@ def test_check_question_rejects_an_answer_that_is_not_an_option():
         "answer": "e",
     }
     with pytest.raises(ValueError, match="not one of the options"):
-        check_question(bad)
+        check_question(bad, team_names=[])
+
+
+def test_check_question_rejects_a_club_from_another_league():
+    item = {
+        "team": "Real Madrid",
+        "difficulty": "easy",
+        "text": "Wrong file?",
+        "options": ["a", "b", "c", "d"],
+        "answer": "a",
+    }
+    with pytest.raises(ValueError, match="Unknown team"):
+        check_question(item, team_names=["Arsenal", "Chelsea"])
 
 
 # --- The seed script ----------------------------------------------------------
-def test_seed_creates_league_teams_and_questions(db):
+def test_seed_creates_leagues_teams_and_questions(db):
     added = seed(db)
 
-    assert added == len(QUESTIONS)
-    assert db.scalar(select(func.count()).select_from(League)) == 1
-    assert sorted(db.scalars(select(Team.name))) == sorted(TEAMS)
-    assert db.scalar(select(func.count()).select_from(Question)) == len(QUESTIONS)
+    assert added == len(ALL_QUESTIONS)
+    assert db.scalar(select(func.count()).select_from(League)) == 5
+    assert sorted(db.scalars(select(Team.name))) == sorted(team["name"] for team in ALL_TEAMS)
+    assert db.scalar(select(func.count()).select_from(Question)) == len(ALL_QUESTIONS)
+
+
+def test_seed_stores_league_and_club_details(db):
+    seed(db)
+
+    la_liga = db.scalar(select(League).where(League.name == "La Liga"))
+    assert (la_liga.country, la_liga.position) == ("Spain", 2)
+    psg = db.scalar(select(Team).where(Team.name == "Paris Saint-Germain"))
+    assert (psg.short_name, psg.colour, psg.league.name) == ("PSG", "#004170", "Ligue 1")
+
+
+def test_seed_updates_details_that_changed(db):
+    seed(db)
+    arsenal = db.scalar(select(Team).where(Team.name == "Arsenal"))
+    arsenal.colour = "#123456"  # pretend an older seed stored a different colour
+    db.flush()
+
+    seed(db)
+
+    assert arsenal.colour == "#EF0107"
+
+
+def test_a_bad_question_stops_the_seed_before_anything_is_written(db):
+    broken = SimpleNamespace(
+        LEAGUE={"name": "Broken League", "country": "Nowhere", "position": 9},
+        TEAMS=[],
+        QUESTIONS=[{"team": None, "difficulty": "impossible", "text": "?", "options": ["a", "b", "c", "d"], "answer": "a"}],
+    )
+
+    with pytest.raises(ValueError, match="Unknown difficulty"):
+        seed(db, leagues=[*LEAGUES, broken])
+
+    assert db.scalar(select(func.count()).select_from(League)) == 0
 
 
 def test_seed_stores_the_right_answer_letter(db):
@@ -80,5 +157,5 @@ def test_seed_is_safe_to_run_twice(db):
     added_second_time = seed(db)
 
     assert added_second_time == 0
-    assert db.scalar(select(func.count()).select_from(Question)) == len(QUESTIONS)
-    assert db.scalar(select(func.count()).select_from(Team)) == len(TEAMS)
+    assert db.scalar(select(func.count()).select_from(Question)) == len(ALL_QUESTIONS)
+    assert db.scalar(select(func.count()).select_from(Team)) == len(ALL_TEAMS)
