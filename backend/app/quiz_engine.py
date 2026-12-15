@@ -10,10 +10,17 @@ The rules:
 - 3 correct answers in a row move the player up one level (easy -> medium -> hard).
 - A wrong answer moves the player down one level (never below easy) and resets the streak.
 - Points for a correct answer depend on the question's difficulty: easy 1, medium 2, hard 3.
-- A quiz is 10 questions.
+- Classic mode: a quiz is 10 questions.
+- Timed mode: a 90-second clock. A right answer adds 1 second, a wrong one
+  takes 1 second away, and the quiz ends when the clock reaches zero.
+
+The timed rules still need the current time, but they never read the clock
+themselves: the caller passes `now` in. That keeps them pure, so a test can
+say "pretend it's 12:00:30" instead of waiting 30 real seconds.
 """
 
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 
 from app.models import DIFFICULTIES
 
@@ -66,18 +73,17 @@ def higher_of(level_a: str, level_b: str) -> str:
     return max(level_a, level_b, key=LEVELS.index)
 
 
-# --- The main rule ------------------------------------------------------------
-def apply_answer(state: QuizState, is_correct: bool, question_difficulty: str) -> AnswerOutcome:
-    """Applies one answer to the quiz state and returns the outcome.
+# --- Scoring one answer (shared by both modes) --------------------------------
+def score_answer(state: QuizState, is_correct: bool, question_difficulty: str) -> tuple[QuizState, int, str | None]:
+    """Applies the level, streak and points rules to one answer.
+
+    Returns (new state, points earned, level change). It knows nothing about
+    when a quiz ends; each mode decides that itself.
 
     `question_difficulty` is the difficulty of the question that was answered.
     It's usually the player's level, but can differ if we ran out of questions
     at that level (see level_search_order).
     """
-    if state.questions_answered >= QUESTIONS_PER_QUIZ:
-        raise ValueError("This quiz is already finished")
-
-    questions_answered = state.questions_answered + 1
     level_change = None
 
     if is_correct:
@@ -102,13 +108,103 @@ def apply_answer(state: QuizState, is_correct: bool, question_difficulty: str) -
         highest_level=higher_of(state.highest_level, level),
         streak=streak,
         score=state.score + points_earned,
-        questions_answered=questions_answered,
+        questions_answered=state.questions_answered + 1,
     )
+    return new_state, points_earned, level_change
+
+
+# --- Classic mode: 10 questions -------------------------------------------------
+def apply_answer(state: QuizState, is_correct: bool, question_difficulty: str) -> AnswerOutcome:
+    """Applies one answer in classic mode, which ends after 10 questions."""
+    if state.questions_answered >= QUESTIONS_PER_QUIZ:
+        raise ValueError("This quiz is already finished")
+
+    new_state, points_earned, level_change = score_answer(state, is_correct, question_difficulty)
     return AnswerOutcome(
         state=new_state,
         points_earned=points_earned,
         level_change=level_change,
-        finished=questions_answered >= QUESTIONS_PER_QUIZ,
+        finished=new_state.questions_answered >= QUESTIONS_PER_QUIZ,
+    )
+
+
+# --- Timed mode: beat the clock ---------------------------------------------------
+START_SECONDS = 90
+SECONDS_FOR_CORRECT = 1  # added to the clock
+SECONDS_FOR_WRONG = -1  # taken off the clock
+
+# Network delay: an answer sent at 0.2 seconds left may arrive just after the
+# deadline. Answers arriving within this grace period still count, but they
+# end the quiz ("the final whistle"), so the grace can't be used to play on.
+GRACE = timedelta(seconds=1)
+
+
+class TimeUpError(ValueError):
+    """An answer arrived after the deadline and the grace period."""
+
+
+@dataclass(frozen=True)
+class TimedOutcome:
+    """What happened after one answer in timed mode."""
+
+    state: QuizState
+    points_earned: int
+    level_change: str | None
+    deadline: datetime  # the new deadline, after the time bonus or penalty
+    seconds_change: int  # +1, -1, or 0 for a late answer
+    finished: bool
+
+
+def first_deadline(started_at: datetime) -> datetime:
+    """When a timed quiz that started at `started_at` runs out of time."""
+    return started_at + timedelta(seconds=START_SECONDS)
+
+
+def time_left_ms(deadline: datetime, now: datetime) -> int:
+    """Milliseconds left on the clock; never negative."""
+    return max(0, (deadline - now) // timedelta(milliseconds=1))
+
+
+def is_time_up(deadline: datetime, now: datetime) -> bool:
+    return now >= deadline
+
+
+def accepts_answers(deadline: datetime, now: datetime) -> bool:
+    """True until the deadline plus the grace period."""
+    return now < deadline + GRACE
+
+
+def apply_timed_answer(
+    state: QuizState,
+    is_correct: bool,
+    question_difficulty: str,
+    deadline: datetime,
+    answered_at: datetime,
+) -> TimedOutcome:
+    """Applies one answer in timed mode.
+
+    The answer is scored exactly like classic mode. Then the clock changes:
+    +1 second if correct, -1 second if wrong. The quiz finishes when that
+    leaves no time, or when the answer arrived in the grace period.
+    """
+    if not accepts_answers(deadline, answered_at):
+        raise TimeUpError("Time is up")
+
+    new_state, points_earned, level_change = score_answer(state, is_correct, question_difficulty)
+
+    if is_time_up(deadline, answered_at):
+        # Arrived in the grace period: it counts, but the whistle has gone.
+        return TimedOutcome(new_state, points_earned, level_change, deadline, 0, finished=True)
+
+    seconds_change = SECONDS_FOR_CORRECT if is_correct else SECONDS_FOR_WRONG
+    new_deadline = deadline + timedelta(seconds=seconds_change)
+    return TimedOutcome(
+        new_state,
+        points_earned,
+        level_change,
+        new_deadline,
+        seconds_change,
+        finished=is_time_up(new_deadline, answered_at),
     )
 
 
