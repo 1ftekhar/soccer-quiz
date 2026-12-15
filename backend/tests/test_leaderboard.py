@@ -187,6 +187,84 @@ def test_best_score_is_chosen_within_the_filtered_category(client, seeded, ids):
     assert board(client)[0]["score"] == 20
 
 
+# --- Your own position: GET /leaderboard/me -----------------------------------
+@pytest.fixture
+def me(seeded, login_as):
+    """A logged-in player called "myself": (their auth headers, their User row)."""
+    headers = login_as("myself")
+    return headers, seeded.scalar(select(User).where(User.username == "myself"))
+
+
+def my_position(client, headers, **params):
+    response = client.get("/leaderboard/me", params=params, headers=headers)
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_my_position_needs_login(client):
+    assert client.get("/leaderboard/me").status_code == 401
+
+
+def test_my_position_is_null_before_finishing_a_quiz(client, me):
+    headers, _ = me
+
+    assert my_position(client, headers) is None
+
+
+def test_my_position_when_outside_the_top_ten(client, seeded, ids, me):
+    headers, user = me
+    for i in range(12):
+        make_quiz(seeded, make_user(seeded, f"star_{i}"), ids["league"], score=50 + i)
+    make_quiz(seeded, user, ids["league"], score=3)
+
+    assert "myself" not in names(board(client))  # not in the top 10...
+    position = my_position(client, headers)
+    assert position["rank"] == 13  # ...but your row says where you are
+    assert position["username"] == "myself"
+    assert position["score"] == 3
+
+
+def test_my_position_matches_the_list(client, seeded, ids, login_as):
+    # Everyone's /me must agree with their row in the full list, ties included.
+    players = [("alex", 12, 5), ("sam", 12, 1), ("joe", 20, 3), ("kim", 7, 2)]
+    headers = {}
+    for name, score, minutes in players:
+        headers[name] = login_as(name)
+        user = seeded.scalar(select(User).where(User.username == name))
+        make_quiz(seeded, user, ids["league"], score, minutes_after_start=minutes)
+
+    full_list = board(client, limit=100)
+
+    assert names(full_list) == ["joe", "sam", "alex", "kim"]  # sam beat alex to 12
+    for row in full_list:
+        assert my_position(client, headers[row["username"]]) == row
+
+
+def test_my_position_uses_my_best_score(client, seeded, ids, me):
+    headers, user = me
+    make_quiz(seeded, user, ids["league"], score=4)
+    make_quiz(seeded, user, ids["league"], score=17, minutes_after_start=5)
+    make_quiz(seeded, user, ids["league"], score=9, minutes_after_start=9)
+
+    assert my_position(client, headers)["score"] == 17
+
+
+def test_my_position_follows_the_category_filter(client, seeded, ids, me):
+    headers, user = me
+    make_quiz(seeded, user, ids["league"], score=8, team_id=ids["arsenal"])
+
+    assert my_position(client, headers, team_id=ids["arsenal"])["rank"] == 1
+    assert my_position(client, headers, team_id=ids["liverpool"]) is None
+    assert my_position(client, headers, league_id=ids["league"]) is None  # whole-league quizzes only
+
+
+def test_my_position_ignores_classic_quizzes(client, seeded, ids, me):
+    headers, user = me
+    make_quiz(seeded, user, ids["league"], score=21, mode="classic")
+
+    assert my_position(client, headers) is None
+
+
 # --- End to end ---------------------------------------------------------------
 def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded, ids, login_as, clock):
     headers = login_as("real_player")

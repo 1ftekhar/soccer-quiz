@@ -28,7 +28,7 @@ easier.
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 221 tests against a real PostgreSQL test database |
+| Tests     | pytest: 228 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -208,6 +208,7 @@ reached with the Back button.
 | POST | `/quizzes/{id}/answer` 🔒 | `{"question_id", "chosen_option": "A"–"D"}` → result, new state, next question |
 | GET | `/quizzes/{id}` 🔒 | The quiz's state and results, including the number correct |
 | GET | `/leaderboard` | `?limit=` (1–100, default 10), `?league_id=` (whole-league quizzes), `?team_id=` |
+| GET | `/leaderboard/me` 🔒 | Your own rank and best score (same filters), even outside the top 10; `null` if you haven't played that category |
 
 ## Database schema
 
@@ -239,7 +240,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-221 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+228 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast
