@@ -5,6 +5,7 @@ parameter, e.g. `def test_something(client): ...`.
 """
 
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.deps import get_now
 from app.main import app
 from scripts.seed import seed
 
@@ -74,6 +76,28 @@ def client(db: Session) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()  # undo the swap after each test
+
+
+class FakeClock:
+    """A clock that only moves when a test says so."""
+
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
+
+    def advance(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
+@pytest.fixture
+def clock(client: TestClient) -> FakeClock:
+    """Freezes the API's clock, the same way `client` swaps in the test database.
+
+    Usage:  clock.advance(91)  # the quiz's 90 seconds are up, instantly.
+    Tests that don't ask for `clock` use the real time.
+    """
+    fake = FakeClock()
+    app.dependency_overrides[get_now] = lambda: fake.now
+    return fake  # `client` clears every override after the test
 
 
 @pytest.fixture

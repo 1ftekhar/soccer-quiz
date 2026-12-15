@@ -3,13 +3,12 @@
 import pytest
 
 from app.quiz_engine import (
-    QUESTIONS_PER_QUIZ,
     QuizState,
-    apply_answer,
     level_above,
     level_below,
     level_search_order,
     points_for,
+    score_answer,
 )
 
 
@@ -41,105 +40,88 @@ def test_everyone_starts_on_easy_with_nothing():
 
 # --- Correct answers ----------------------------------------------------------
 def test_correct_answer_earns_points_and_builds_streak():
-    outcome = apply_answer(QuizState(), is_correct=True, question_difficulty="easy")
+    state, points, change = score_answer(QuizState(), is_correct=True, question_difficulty="easy")
 
-    assert outcome.points_earned == 1
-    assert outcome.state.score == 1
-    assert outcome.state.streak == 1
-    assert outcome.state.questions_answered == 1
-    assert outcome.level_change is None
-    assert outcome.finished is False
+    assert points == 1
+    assert state.score == 1
+    assert state.streak == 1
+    assert state.questions_answered == 1
+    assert change is None
 
 
 def test_three_correct_in_a_row_levels_up_and_resets_streak():
     state = QuizState(streak=2)
 
-    outcome = apply_answer(state, is_correct=True, question_difficulty="easy")
+    state, points, change = score_answer(state, is_correct=True, question_difficulty="easy")
 
-    assert outcome.state.level == "medium"
-    assert outcome.state.highest_level == "medium"
-    assert outcome.state.streak == 0
-    assert outcome.level_change == "up"
+    assert state.level == "medium"
+    assert state.highest_level == "medium"
+    assert state.streak == 0
+    assert change == "up"
 
 
 def test_cannot_level_up_past_hard():
     state = QuizState(level="hard", highest_level="hard", streak=2)
 
-    outcome = apply_answer(state, is_correct=True, question_difficulty="hard")
+    state, points, change = score_answer(state, is_correct=True, question_difficulty="hard")
 
-    assert outcome.state.level == "hard"
-    assert outcome.level_change is None
-    assert outcome.state.streak == 3  # keeps counting, it just has no effect
-    assert outcome.points_earned == 3
+    assert state.level == "hard"
+    assert change is None
+    assert state.streak == 3  # keeps counting, it just has no effect
+    assert points == 3
 
 
 def test_points_use_the_question_difficulty_not_the_player_level():
     # A medium player given an easy question (because medium ran out) gets 1 point.
     state = QuizState(level="medium", highest_level="medium")
 
-    outcome = apply_answer(state, is_correct=True, question_difficulty="easy")
+    state, points, change = score_answer(state, is_correct=True, question_difficulty="easy")
 
-    assert outcome.points_earned == 1
+    assert points == 1
 
 
 # --- Wrong answers ------------------------------------------------------------
 def test_wrong_answer_moves_down_a_level_and_resets_streak():
     state = QuizState(level="hard", highest_level="hard", streak=2, score=9)
 
-    outcome = apply_answer(state, is_correct=False, question_difficulty="hard")
+    state, points, change = score_answer(state, is_correct=False, question_difficulty="hard")
 
-    assert outcome.state.level == "medium"
-    assert outcome.state.streak == 0
-    assert outcome.points_earned == 0
-    assert outcome.state.score == 9  # no points lost, just none gained
-    assert outcome.level_change == "down"
+    assert state.level == "medium"
+    assert state.streak == 0
+    assert points == 0
+    assert state.score == 9  # no points lost, just none gained
+    assert change == "down"
 
 
 def test_wrong_answer_on_easy_stays_on_easy():
-    outcome = apply_answer(QuizState(streak=2), is_correct=False, question_difficulty="easy")
+    state, points, change = score_answer(QuizState(streak=2), is_correct=False, question_difficulty="easy")
 
-    assert outcome.state.level == "easy"
-    assert outcome.state.streak == 0
-    assert outcome.level_change is None
+    assert state.level == "easy"
+    assert state.streak == 0
+    assert change is None
 
 
 def test_highest_level_is_kept_after_dropping_down():
     state = QuizState(level="hard", highest_level="hard")
 
-    outcome = apply_answer(state, is_correct=False, question_difficulty="hard")
+    state, points, change = score_answer(state, is_correct=False, question_difficulty="hard")
 
-    assert outcome.state.level == "medium"
-    assert outcome.state.highest_level == "hard"
-
-
-# --- Finishing ----------------------------------------------------------------
-def test_tenth_answer_finishes_the_quiz():
-    state = QuizState(questions_answered=QUESTIONS_PER_QUIZ - 1)
-
-    outcome = apply_answer(state, is_correct=False, question_difficulty="easy")
-
-    assert outcome.finished is True
-    assert outcome.state.questions_answered == 10
+    assert state.level == "medium"
+    assert state.highest_level == "hard"
 
 
-def test_cannot_answer_after_the_quiz_is_finished():
-    state = QuizState(questions_answered=QUESTIONS_PER_QUIZ)
-
-    with pytest.raises(ValueError, match="already finished"):
-        apply_answer(state, is_correct=True, question_difficulty="easy")
-
-
-def test_apply_answer_does_not_change_the_old_state():
+# --- Purity -------------------------------------------------------------------
+def test_score_answer_does_not_change_the_old_state():
     state = QuizState()
 
-    apply_answer(state, is_correct=True, question_difficulty="easy")
+    score_answer(state, is_correct=True, question_difficulty="easy")
 
     assert state == QuizState()  # frozen dataclass: the original is untouched
 
 
 # --- A whole quiz -------------------------------------------------------------
 def test_full_quiz_walkthrough():
-    """The exact 10-answer example from the Step 7 walkthrough."""
+    """The 10-answer example from the Step 7 walkthrough, scored answer by answer."""
     # (correct?, difficulty of the question asked, expected score, level, streak after)
     script = [
         (True, "easy", 1, "easy", 1),
@@ -156,24 +138,12 @@ def test_full_quiz_walkthrough():
 
     state = QuizState()
     for number, (is_correct, difficulty, score, level, streak) in enumerate(script, start=1):
-        outcome = apply_answer(state, is_correct, difficulty)
-        state = outcome.state
+        state, _, _ = score_answer(state, is_correct, difficulty)
         assert (state.score, state.level, state.streak) == (score, level, streak), f"after answer {number}"
-        assert outcome.finished == (number == 10)
 
     assert state.score == 14
     assert state.level == "easy"  # where the player ended
     assert state.highest_level == "hard"  # the best they reached
-
-
-def test_perfect_quiz_scores_21():
-    # easy x3 (3) + medium x3 (6) + hard x4 (12) = 21, the maximum possible
-    state = QuizState()
-    for _ in range(QUESTIONS_PER_QUIZ):
-        state = apply_answer(state, is_correct=True, question_difficulty=state.level).state
-
-    assert state.score == 21
-    assert state.level == "hard"
 
 
 # --- Choosing the next question -----------------------------------------------

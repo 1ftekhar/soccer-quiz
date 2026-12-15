@@ -1,11 +1,12 @@
-// Playing a quiz, one question at a time.
+// Playing a timed quiz: as many questions as you can in 90 seconds.
 //
 // The screen moves through these states:
 //   loading  -> answering (question shown, options clickable)
 //            -> feedback  (right/wrong shown, "Next question" button)
 //            -> answering the next question ... or -> the results page
 //
-// All the rules run on the server. This page only shows what the API says.
+// All the rules run on the server, including the clock. This page shows the
+// countdown and moves to the results when it reaches zero.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -13,12 +14,14 @@ import { api } from "../api.js";
 import AnswerFeedback from "../components/AnswerFeedback.jsx";
 import QuestionCard from "../components/QuestionCard.jsx";
 import QuizStatus from "../components/QuizStatus.jsx";
+import useCountdown, { endsAtFrom } from "../useCountdown.js";
 
 export default function QuizPage() {
   const { quizId } = useParams(); // the :quizId part of the URL
   const navigate = useNavigate();
 
-  const [quiz, setQuiz] = useState(null); // level, streak, score, progress
+  const [quiz, setQuiz] = useState(null); // level, streak, score, time left
+  const [endsAt, setEndsAt] = useState(null); // when the clock hits zero, on this device's clock
   const [question, setQuestion] = useState(null); // the question on screen
   const [chosen, setChosen] = useState(null); // the letter the player clicked
   const [result, setResult] = useState(null); // the API's reply to that answer
@@ -39,9 +42,15 @@ export default function QuizPage() {
         const current = await api(`/quizzes/${quizId}/question`);
         if (!ignore) {
           setQuiz(summary);
+          setEndsAt(endsAtFrom(summary.time_left_ms));
           setQuestion(current);
         }
       } catch (err) {
+        // 409: time ran out while the page was closed.
+        if (!ignore && err.status === 409) {
+          navigate(`/quiz/${quizId}/results`, { replace: true });
+          return;
+        }
         if (!ignore) setError(err.message);
       }
     }
@@ -50,6 +59,14 @@ export default function QuizPage() {
       ignore = true;
     };
   }, [quizId, navigate]);
+
+  const msLeft = useCountdown(endsAt);
+
+  // Time's up: go to the results. Loading them also tells the server to
+  // close the quiz, if no answer has done so already.
+  useEffect(() => {
+    if (msLeft === 0) navigate(`/quiz/${quizId}/results`);
+  }, [msLeft, quizId, navigate]);
 
   async function handleAnswer(letter) {
     setChosen(letter);
@@ -61,7 +78,13 @@ export default function QuizPage() {
       });
       setResult(reply);
       setQuiz(reply.quiz);
+      setEndsAt(endsAtFrom(reply.quiz.time_left_ms)); // the clock moved +1 s or -1 s
     } catch (err) {
+      // 409 "Time is up": the answer arrived too late to count.
+      if (err.status === 409) {
+        navigate(`/quiz/${quizId}/results`);
+        return;
+      }
       setError(err.message);
     } finally {
       setSubmitting(false);
@@ -89,7 +112,7 @@ export default function QuizPage() {
     );
   }
 
-  if (!quiz || !question) {
+  if (!quiz || !question || msLeft === null) {
     return <p className="text-slate-500">Loading quiz…</p>;
   }
 
@@ -98,7 +121,7 @@ export default function QuizPage() {
 
   return (
     <section className="space-y-4">
-      <QuizStatus quiz={quiz} questionNumber={questionNumber} />
+      <QuizStatus quiz={quiz} questionNumber={questionNumber} msLeft={msLeft} />
       <QuestionCard
         question={question}
         chosen={chosen}

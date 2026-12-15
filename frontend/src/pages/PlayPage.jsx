@@ -53,7 +53,7 @@ export default function PlayPage() {
   return (
     <section>
       <h1 className="text-3xl font-bold text-pitch-900">Hi {user.username}, pick a category</h1>
-      <p className="mt-2 text-slate-600">10 questions. Everyone starts on easy.</p>
+      <p className="mt-2 text-slate-600">90 seconds on the clock. Everyone starts on easy.</p>
 
       {error && <p className="mt-6 rounded-md bg-red-50 p-3 text-red-700">{error}</p>}
       {!error && leagues === null && <p className="mt-6 text-slate-500">Loading…</p>}

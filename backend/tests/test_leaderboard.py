@@ -29,7 +29,7 @@ def make_user(db, username):
 
 
 def make_quiz(db, user, league_id, score, minutes_after_start=0, team_id=None,
-              status="finished", highest_level="medium"):
+              status="finished", highest_level="medium", mode="timed"):
     """Inserts a quiz with an exact score and finish time."""
     finished = status == "finished"
     quiz = QuizSession(
@@ -38,6 +38,8 @@ def make_quiz(db, user, league_id, score, minutes_after_start=0, team_id=None,
         team_id=team_id,
         score=score,
         status=status,
+        mode=mode,
+        deadline_at=START + timedelta(seconds=90) if mode == "timed" else None,
         highest_level=highest_level,
         questions_answered=10 if finished else 4,
         finished_at=START + timedelta(minutes=minutes_after_start) if finished else None,
@@ -94,6 +96,14 @@ def test_unfinished_quizzes_are_left_out(client, seeded, ids):
 
 
 # --- Best score per player ----------------------------------------------------
+def test_old_classic_quizzes_are_left_out(client, seeded, ids):
+    # Version 1's 10-question scores can't be compared with timed ones.
+    make_quiz(seeded, make_user(seeded, "veteran"), ids["league"], score=21, mode="classic")
+    make_quiz(seeded, make_user(seeded, "newcomer"), ids["league"], score=5)
+
+    assert names(board(client)) == ["newcomer"]
+
+
 def test_each_player_appears_once_with_their_best_score(client, seeded, ids):
     alex, sam = make_user(seeded, "alex"), make_user(seeded, "sam")
     make_quiz(seeded, alex, ids["league"], 12)
@@ -178,7 +188,7 @@ def test_best_score_is_chosen_within_the_filtered_category(client, seeded, ids):
 
 
 # --- End to end ---------------------------------------------------------------
-def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded, ids, login_as):
+def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded, ids, login_as, clock):
     headers = login_as("real_player")
     body = client.post("/quizzes", json={"league_id": ids["league"]}, headers=headers).json()
     quiz_id, question = body["quiz"]["id"], body["question"]
@@ -191,6 +201,8 @@ def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded
             headers=headers,
         ).json()
         question = reply["next_question"]
+    clock.advance(200)  # time runs out...
+    summary = client.get(f"/quizzes/{quiz_id}", headers=headers).json()  # ...and the results page looks
 
     entries = board(client)
 
@@ -200,6 +212,6 @@ def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded
             "username": "real_player",
             "score": 21,
             "highest_level": "hard",
-            "finished_at": reply["quiz"]["finished_at"],
+            "finished_at": summary["finished_at"],
         }
     ]

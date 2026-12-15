@@ -5,6 +5,7 @@ An endpoint asks for one by naming it as a parameter type, for example:
 FastAPI runs the dependency first and passes in the result.
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
@@ -47,3 +48,17 @@ def get_current_user(db: DbSession, token: Annotated[str, Depends(oauth2_scheme)
 
 # "Give me the logged-in user." Any endpoint using this requires a valid token.
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_now() -> datetime:
+    """The current time, in UTC.
+
+    Endpoints ask for the time through this dependency instead of calling
+    datetime.now() themselves, so a test can swap in a fake clock and jump
+    90 seconds ahead instantly (see the `clock` fixture in conftest.py).
+    """
+    return datetime.now(UTC)
+
+
+# "Give me the current time."
+Now = Annotated[datetime, Depends(get_now)]

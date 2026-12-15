@@ -29,8 +29,10 @@ def leaderboard(
     - team_id:   only quizzes about that team
     - league_id: only whole-league quizzes in that league
     - neither:   every finished quiz
+
+    Only timed quizzes count: old 10-question scores can't be compared with them.
     """
-    conditions = [QuizSession.status == "finished"]
+    conditions = [QuizSession.status == "finished", QuizSession.mode == "timed"]
     if team_id is not None:
         conditions.append(QuizSession.team_id == team_id)
     elif league_id is not None:

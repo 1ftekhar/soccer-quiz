@@ -1,20 +1,31 @@
 """Quiz endpoints: start a quiz, see the current question, answer it, see the results.
 
+Every quiz is timed: 90 seconds, +1 second for a right answer, -1 for a
+wrong one (the rules are in app/quiz_engine.py).
+
 The server keeps all quiz state in the quiz_sessions table and is the only
-one who knows the answers, so the browser can't cheat. The rules themselves
-(levels, streaks, points) live in app/quiz_engine.py; this file loads the
-state, calls those rules, and saves the result.
+one who knows the answers, so the browser can't cheat. It also owns the
+clock: it stores the deadline and refuses answers that arrive too late, so
+pausing JavaScript in the browser doesn't stop the time.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.deps import CurrentUser, DbSession
+from app.deps import CurrentUser, DbSession, Now
 from app.models import Answer, League, Question, QuizSession, Team, User
-from app.quiz_engine import QUESTIONS_PER_QUIZ, QuizState, apply_answer, level_search_order
+from app.quiz_engine import (
+    QuizState,
+    accepts_answers,
+    apply_timed_answer,
+    first_deadline,
+    is_time_up,
+    level_search_order,
+    time_left_ms,
+)
 from app.schemas import (
     AnswerIn,
     AnswerResult,
@@ -29,6 +40,11 @@ router = APIRouter(prefix="/quizzes", tags=["quizzes"])
 
 QUIZ_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found")
 QUIZ_FINISHED = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This quiz is already finished")
+TIME_UP = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Time is up")
+
+# A category needs at least this many questions to be worth starting.
+# (A quiz ends early if a fast player answers every question in it.)
+MIN_QUESTIONS = 10
 
 
 # =============================================================================
@@ -67,10 +83,38 @@ def pick_question(db: DbSession, quiz: QuizSession) -> Question | None:
     return None
 
 
-def serve(quiz: QuizSession, question: Question) -> None:
-    """Makes `question` the one on screen and starts its timer."""
+def serve(quiz: QuizSession, question: Question, now: datetime) -> None:
+    """Makes `question` the one on screen, noting when it was sent."""
     quiz.current_question_id = question.id
-    quiz.question_served_at = datetime.now(UTC)
+    quiz.question_served_at = now
+
+
+def finish(quiz: QuizSession, at: datetime) -> None:
+    """Ends the quiz: nothing is on screen any more."""
+    quiz.status = "finished"
+    quiz.finished_at = at
+    quiz.current_question_id = None
+    quiz.question_served_at = None
+
+
+def finish_if_time_up(db: DbSession, quiz: QuizSession, now: datetime) -> None:
+    """Closes a quiz whose clock has run out, if nobody has yet.
+
+    If the player simply closes the tab, no answer ever arrives to end the
+    quiz. So whenever a quiz is looked at, we check its clock and finish it
+    then. It finishes at its deadline, not at the moment someone looked.
+    """
+    if quiz.mode == "timed" and quiz.status == "in_progress" and is_time_up(quiz.deadline_at, now):
+        finish(quiz, at=quiz.deadline_at)
+        db.commit()
+
+
+def quiz_out(quiz: QuizSession, now: datetime) -> QuizOut:
+    """The quiz as the API shows it, with the time left right now."""
+    out = QuizOut.model_validate(quiz)
+    if quiz.status == "in_progress" and quiz.deadline_at is not None:
+        out.time_left_ms = time_left_ms(quiz.deadline_at, now)
+    return out
 
 
 def question_out(question: Question) -> QuestionOut:
@@ -125,8 +169,8 @@ def save_state(quiz: QuizSession, state: QuizState) -> None:
 # Endpoints
 # =============================================================================
 @router.post("", response_model=QuizWithQuestion, status_code=status.HTTP_201_CREATED)
-def start_quiz(data: QuizStart, db: DbSession, user: CurrentUser) -> QuizWithQuestion:
-    """① Starts a new quiz in a category and returns its first question."""
+def start_quiz(data: QuizStart, db: DbSession, user: CurrentUser, now: Now) -> QuizWithQuestion:
+    """① Starts a new timed quiz in a category and returns its first question."""
     if db.get(League, data.league_id) is None:
         raise HTTPException(status_code=404, detail="League not found")
     if data.team_id is not None:
@@ -134,49 +178,68 @@ def start_quiz(data: QuizStart, db: DbSession, user: CurrentUser) -> QuizWithQue
         if team is None or team.league_id != data.league_id:
             raise HTTPException(status_code=404, detail="Team not found in this league")
 
-    # Make sure a full quiz is possible before starting one.
+    # Make sure the category has enough questions to be worth playing.
     available = db.scalar(
         select(func.count()).select_from(Question).where(category_filter(data.league_id, data.team_id))
     )
-    if available < QUESTIONS_PER_QUIZ:
+    if available < MIN_QUESTIONS:
         raise HTTPException(
             status_code=409,
-            detail=f"This category has only {available} questions; a quiz needs {QUESTIONS_PER_QUIZ}",
+            detail=f"This category has only {available} questions; a quiz needs {MIN_QUESTIONS}",
         )
 
-    quiz = QuizSession(user_id=user.id, league_id=data.league_id, team_id=data.team_id)
+    quiz = QuizSession(
+        user_id=user.id,
+        league_id=data.league_id,
+        team_id=data.team_id,
+        mode="timed",
+        started_at=now,
+        deadline_at=first_deadline(now),  # the clock starts now
+    )
     db.add(quiz)
     db.flush()  # get the quiz's id and its database defaults (level "easy", etc.)
     db.refresh(quiz)
 
     question = pick_question(db, quiz)
-    serve(quiz, question)
+    serve(quiz, question, now)
     db.commit()
 
-    return QuizWithQuestion(quiz=QuizOut.model_validate(quiz), question=question_out(question))
+    return QuizWithQuestion(quiz=quiz_out(quiz, now), question=question_out(question))
 
 
 @router.get("/{quiz_id}/question", response_model=QuestionOut)
-def current_question(quiz_id: int, db: DbSession, user: CurrentUser) -> QuestionOut:
+def current_question(quiz_id: int, db: DbSession, user: CurrentUser, now: Now) -> QuestionOut:
     """② Returns the question currently on screen (safe to call after a page refresh)."""
     quiz = get_own_quiz(db, quiz_id, user)
+    finish_if_time_up(db, quiz, now)
     if quiz.status == "finished":
         raise QUIZ_FINISHED
     return question_out(db.get(Question, quiz.current_question_id))
 
 
 @router.post("/{quiz_id}/answer", response_model=AnswerResult)
-def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUser) -> AnswerResult:
+def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUser, now: Now) -> AnswerResult:
     """③ Answers the current question, applies the rules, and serves the next question."""
     quiz = get_own_quiz(db, quiz_id, user, lock=True)
     if quiz.status == "finished":
         raise QUIZ_FINISHED
+    # Too late, even counting the grace period? Then the answer doesn't
+    # count and the quiz is over. Checked first: once time is up, nothing
+    # else about the answer matters.
+    if not accepts_answers(quiz.deadline_at, now):
+        finish(quiz, at=quiz.deadline_at)
+        db.commit()
+        raise TIME_UP
     if data.question_id != quiz.current_question_id:
         raise HTTPException(status_code=409, detail="That is not the current question")
 
     question = db.get(Question, quiz.current_question_id)
     is_correct = data.chosen_option == question.correct_option
-    elapsed = datetime.now(UTC) - quiz.question_served_at
+
+    # Apply the rules (all in quiz_engine.py).
+    outcome = apply_timed_answer(state_of(quiz), is_correct, question.difficulty, quiz.deadline_at, now)
+
+    elapsed = now - quiz.question_served_at
 
     # Save the raw answer, with a snapshot of the situation right now.
     db.add(
@@ -193,19 +256,18 @@ def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUs
     )
     db.flush()  # so pick_question below sees this question as "already asked"
 
-    # Apply the quiz rules (all in quiz_engine.py) and store the new state.
-    outcome = apply_answer(state_of(quiz), is_correct, question.difficulty)
+    # Play stopped now, or at the deadline if this answer came in the grace period.
+    stopped_at = min(now, quiz.deadline_at)
     save_state(quiz, outcome.state)
+    quiz.deadline_at = outcome.deadline  # +1 or -1 second
 
-    next_question = None
-    if outcome.finished:
-        quiz.status = "finished"
-        quiz.finished_at = datetime.now(UTC)
-        quiz.current_question_id = None
-        quiz.question_served_at = None
+    # The quiz ends when the clock runs out, or when a fast player has
+    # answered every question in the category.
+    next_question = None if outcome.finished else pick_question(db, quiz)
+    if next_question is None:
+        finish(quiz, at=stopped_at)
     else:
-        next_question = pick_question(db, quiz)
-        serve(quiz, next_question)
+        serve(quiz, next_question, now)
 
     db.commit()  # everything above is saved together, or not at all
 
@@ -214,18 +276,20 @@ def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUs
         correct_option=question.correct_option,
         points_earned=outcome.points_earned,
         level_change=outcome.level_change,
-        quiz=QuizOut.model_validate(quiz),
+        seconds_change=outcome.seconds_change,
+        quiz=quiz_out(quiz, now),
         next_question=question_out(next_question) if next_question else None,
     )
 
 
 @router.get("/{quiz_id}", response_model=QuizSummary)
-def quiz_summary(quiz_id: int, db: DbSession, user: CurrentUser) -> QuizSummary:
+def quiz_summary(quiz_id: int, db: DbSession, user: CurrentUser, now: Now) -> QuizSummary:
     """⑤ The quiz's state and results: score, levels, and how many were correct."""
     quiz = get_own_quiz(db, quiz_id, user)
+    finish_if_time_up(db, quiz, now)
     correct_answers = db.scalar(
         select(func.count())
         .select_from(Answer)
         .where(Answer.quiz_session_id == quiz.id, Answer.is_correct)
     )
-    return QuizSummary(**QuizOut.model_validate(quiz).model_dump(), correct_answers=correct_answers)
+    return QuizSummary(**quiz_out(quiz, now).model_dump(), correct_answers=correct_answers)

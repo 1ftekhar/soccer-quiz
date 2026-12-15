@@ -28,6 +28,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 DIFFICULTIES = ("easy", "medium", "hard")
 OPTIONS = ("A", "B", "C", "D")
 QUIZ_STATUSES = ("in_progress", "finished")
+QUIZ_MODES = ("classic", "timed")  # classic: the old 10-question quizzes, kept as history
 
 
 def one_of(column: str, allowed: tuple[str, ...]) -> str:
@@ -139,7 +140,10 @@ class QuizSession(Base):
         CheckConstraint(one_of("status", QUIZ_STATUSES), name="status"),
         CheckConstraint("streak >= 0", name="streak_not_negative"),
         CheckConstraint("score >= 0", name="score_not_negative"),
-        CheckConstraint("questions_answered BETWEEN 0 AND 10", name="questions_answered_range"),
+        CheckConstraint("questions_answered >= 0", name="questions_answered_not_negative"),
+        CheckConstraint(one_of("mode", QUIZ_MODES), name="mode"),
+        # A timed quiz can't exist without its deadline.
+        CheckConstraint("mode = 'classic' OR deadline_at IS NOT NULL", name="timed_has_deadline"),
         # Used by the leaderboard: "finished quizzes, highest score first".
         Index("ix_quiz_sessions_status_score", "status", "score"),
     )
@@ -162,6 +166,11 @@ class QuizSession(Base):
     # (used to measure how long the player took to answer).
     current_question_id: Mapped[int | None] = mapped_column(ForeignKey("questions.id"))
     question_served_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Timed mode: when the clock runs out. Each answer moves it 1 second
+    # later (right) or earlier (wrong). Empty for old classic quizzes.
+    mode: Mapped[str] = mapped_column(String(10), server_default="timed")
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     status: Mapped[str] = mapped_column(String(20), server_default="in_progress")
     started_at: Mapped[datetime] = created_at_column()

@@ -1,19 +1,26 @@
-// The bar above each question: progress, level, streak and score.
+// The bar above each question: the clock, level, streak and score.
+import { formatClock } from "../useCountdown.js";
 import LevelBadge from "./LevelBadge.jsx";
 
-// Same rule as the backend's quiz_engine.py: 3 correct in a row to level up.
+// Same rules as the backend's quiz_engine.py.
 const STREAK_TO_LEVEL_UP = 3;
+const START_MS = 90_000;
 
-export default function QuizStatus({ quiz, questionNumber }) {
-  // Based on answers the server has counted, so it's right before and after answering.
-  const progress = (quiz.questions_answered / quiz.total_questions) * 100;
+export default function QuizStatus({ quiz, questionNumber, msLeft }) {
+  // The bar shows time left. Bonus seconds can take it past 90 s, so cap it at full.
+  const timeShare = Math.min(msLeft / START_MS, 1) * 100;
+  const runningOut = msLeft <= 10_000;
   const canLevelUp = quiz.current_level !== "hard";
 
   return (
     <div className="rounded-xl bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <span className="font-medium text-slate-700">
-          Question {questionNumber} of {quiz.total_questions}
+        <span className="font-medium text-slate-700">Question {questionNumber}</span>
+        <span
+          className={`text-2xl font-bold tabular-nums ${runningOut ? "text-red-600" : "text-pitch-800"}`}
+          aria-label={`${Math.ceil(msLeft / 1000)} seconds left`}
+        >
+          ⏱ {formatClock(msLeft)}
         </span>
         <div className="flex items-center gap-3">
           <LevelBadge level={quiz.current_level} />
@@ -21,9 +28,12 @@ export default function QuizStatus({ quiz, questionNumber }) {
         </div>
       </div>
 
-      {/* Progress bar: the inner bar's width is the share of questions done. */}
+      {/* Time bar: the inner bar's width is the share of 90 seconds left. */}
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-        <div className="h-full bg-pitch-600 transition-all" style={{ width: `${progress}%` }} />
+        <div
+          className={`h-full transition-all ${runningOut ? "bg-red-500" : "bg-pitch-600"}`}
+          style={{ width: `${timeShare}%` }}
+        />
       </div>
 
       {canLevelUp && (

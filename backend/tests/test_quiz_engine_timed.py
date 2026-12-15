@@ -76,7 +76,7 @@ def test_wrong_answer_takes_a_second_away_and_scores_as_usual():
     assert outcome.seconds_change == -1
     assert outcome.points_earned == 0
     assert outcome.state.score == 5
-    assert outcome.state.level == "easy"  # same level-down rule as classic mode
+    assert outcome.state.level == "easy"  # the usual level-down rule
     assert outcome.level_change == "down"
     assert outcome.finished is False
 
@@ -89,7 +89,7 @@ def test_three_right_in_a_row_still_levels_up():
 
 
 def test_there_is_no_question_limit():
-    # Classic mode stops at 10; timed mode keeps going while there's time.
+    # Version 1 stopped at 10 questions; now play goes on while there's time.
     state = QuizState(questions_answered=10)
 
     outcome = apply_timed_answer(state, True, "easy", DEADLINE, answered_at=at(30))

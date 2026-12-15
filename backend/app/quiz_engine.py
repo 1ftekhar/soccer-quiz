@@ -10,9 +10,11 @@ The rules:
 - 3 correct answers in a row move the player up one level (easy -> medium -> hard).
 - A wrong answer moves the player down one level (never below easy) and resets the streak.
 - Points for a correct answer depend on the question's difficulty: easy 1, medium 2, hard 3.
-- Classic mode: a quiz is 10 questions.
-- Timed mode: a 90-second clock. A right answer adds 1 second, a wrong one
-  takes 1 second away, and the quiz ends when the clock reaches zero.
+- A 90-second clock. A right answer adds 1 second, a wrong one takes
+  1 second away, and the quiz ends when the clock reaches zero.
+
+(Version 1 had a "classic" mode of exactly 10 questions. Those quizzes are
+still in the database as history, marked mode = 'classic'.)
 
 The timed rules still need the current time, but they never read the clock
 themselves: the caller passes `now` in. That keeps them pure, so a test can
@@ -28,7 +30,6 @@ LEVELS = DIFFICULTIES  # ("easy", "medium", "hard"), lowest to highest
 STARTING_LEVEL = "easy"
 POINTS = {"easy": 1, "medium": 2, "hard": 3}
 CORRECT_IN_A_ROW_TO_LEVEL_UP = 3
-QUESTIONS_PER_QUIZ = 10
 
 
 @dataclass(frozen=True)  # frozen: can't be changed after creation, only replaced
@@ -40,16 +41,6 @@ class QuizState:
     streak: int = 0  # correct answers in a row at the current level
     score: int = 0
     questions_answered: int = 0
-
-
-@dataclass(frozen=True)
-class AnswerOutcome:
-    """What happened after one answer."""
-
-    state: QuizState  # the new state
-    points_earned: int
-    level_change: str | None  # "up", "down", or None
-    finished: bool
 
 
 # --- Small helpers ------------------------------------------------------------
@@ -73,12 +64,12 @@ def higher_of(level_a: str, level_b: str) -> str:
     return max(level_a, level_b, key=LEVELS.index)
 
 
-# --- Scoring one answer (shared by both modes) --------------------------------
+# --- Scoring one answer ---------------------------------------------------------
 def score_answer(state: QuizState, is_correct: bool, question_difficulty: str) -> tuple[QuizState, int, str | None]:
     """Applies the level, streak and points rules to one answer.
 
-    Returns (new state, points earned, level change). It knows nothing about
-    when a quiz ends; each mode decides that itself.
+    Returns (new state, points earned, level change: "up", "down" or None).
+    It knows nothing about the clock; apply_timed_answer adds that.
 
     `question_difficulty` is the difficulty of the question that was answered.
     It's usually the player's level, but can differ if we ran out of questions
@@ -113,22 +104,7 @@ def score_answer(state: QuizState, is_correct: bool, question_difficulty: str) -
     return new_state, points_earned, level_change
 
 
-# --- Classic mode: 10 questions -------------------------------------------------
-def apply_answer(state: QuizState, is_correct: bool, question_difficulty: str) -> AnswerOutcome:
-    """Applies one answer in classic mode, which ends after 10 questions."""
-    if state.questions_answered >= QUESTIONS_PER_QUIZ:
-        raise ValueError("This quiz is already finished")
-
-    new_state, points_earned, level_change = score_answer(state, is_correct, question_difficulty)
-    return AnswerOutcome(
-        state=new_state,
-        points_earned=points_earned,
-        level_change=level_change,
-        finished=new_state.questions_answered >= QUESTIONS_PER_QUIZ,
-    )
-
-
-# --- Timed mode: beat the clock ---------------------------------------------------
+# --- The clock -------------------------------------------------------------------
 START_SECONDS = 90
 SECONDS_FOR_CORRECT = 1  # added to the clock
 SECONDS_FOR_WRONG = -1  # taken off the clock
@@ -183,7 +159,7 @@ def apply_timed_answer(
 ) -> TimedOutcome:
     """Applies one answer in timed mode.
 
-    The answer is scored exactly like classic mode. Then the clock changes:
+    The answer is scored by score_answer. Then the clock changes:
     +1 second if correct, -1 second if wrong. The quiz finishes when that
     leaves no time, or when the answer arrived in the grace period.
     """

@@ -15,7 +15,8 @@ easier.
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
 - Pick a category: the whole Premier League, or one club
 - **Adaptive difficulty** across easy, medium and hard, with points to match
-- 10-question quizzes with instant feedback, then a results screen
+- **Timed quizzes:** 90 seconds to answer as many as you can; a right answer adds a second,
+  a wrong one takes a second away. Instant feedback, then a results screen
 - A leaderboard of each player's best score, filterable by category
 - Every answer is logged, so question difficulty can be recalibrated automatically later
 
@@ -27,7 +28,7 @@ easier.
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 194 tests against a real PostgreSQL test database |
+| Tests     | pytest: 221 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -103,13 +104,21 @@ pytest
 ## How it works
 
 ### Quiz rules
-- Everyone starts on **easy**. A quiz is **10 questions**.
+- A quiz is **90 seconds** on a clock. Answer as many questions as you can.
+- A **right answer adds 1 second**; a **wrong answer takes 1 second away**.
+- Everyone starts on **easy**.
 - **3 correct answers in a row** move you up a level: easy → medium → hard.
 - A **wrong answer** moves you down a level (never below easy) and resets your streak.
-- Points for a correct answer: **easy 1, medium 2, hard 3**. The maximum score is 21.
+- Points for a correct answer: **easy 1, medium 2, hard 3**.
 - If a category runs out of questions at your level, the next one comes from the nearest
   level (the easier one first, if two are equally near), and scores that question's points.
+- The quiz ends when the clock reaches zero, or early if you answer every question in the
+  category.
 - At the end you see your score, the number correct, and the **highest level** you reached.
+
+(Version 1 had 10-question quizzes. Those games are kept in the database, marked
+`mode = 'classic'`, but the leaderboard only ranks timed games: the two kinds of score
+can't be compared.)
 
 ### The quiz flow
 ```mermaid
@@ -118,12 +127,12 @@ sequenceDiagram
     participant A as API
     participant D as Database
     B->>A: POST /quizzes {league_id, team_id?}
-    A->>D: create quiz_session (level easy), pick a question
-    A-->>B: quiz + first question (no answer included)
-    loop 10 questions
+    A->>D: create quiz_session (level easy, deadline = now + 90 s), pick a question
+    A-->>B: quiz (time_left_ms) + first question (no answer included)
+    loop until the clock runs out
         B->>A: POST /quizzes/{id}/answer {question_id, chosen_option}
-        A->>D: lock the quiz row, save the answer, apply the rules, pick the next question
-        A-->>B: right/wrong, correct option, points, level change, next question
+        A->>D: lock the quiz row, check the deadline, save the answer,<br/>apply the rules, move the deadline ±1 s, pick the next question
+        A-->>B: right/wrong, correct option, points, level change, ±1 s, next question
     end
     B->>A: GET /quizzes/{id}
     A-->>B: final score, correct answers, highest level
@@ -136,6 +145,11 @@ in the `quiz_sessions` table, not in the browser:
 - an answer must be for the **current** question (otherwise `409`), so a question can't be
   skipped or re-answered, and a double-click can't answer it twice (the quiz row is locked
   with `SELECT … FOR UPDATE` while an answer is processed);
+- **the server owns the clock.** It stores the quiz's deadline and refuses answers that
+  arrive too late (`409 Time is up`), so pausing JavaScript in the browser stops nothing.
+  The browser only *displays* a countdown, from the `time_left_ms` in each reply. Answers
+  arriving up to 1 second late (network delay) still count, but end the quiz. A quiz
+  abandoned mid-game is closed at its deadline the next time it's looked at;
 - the time taken is measured by the server, from when the question was sent;
 - someone else's quiz returns `404`, so its existence isn't revealed.
 
@@ -203,7 +217,7 @@ reached with the Back button.
 | `leagues`       | Competitions (Premier League in v1) |
 | `teams`         | Clubs, each belonging to a league |
 | `questions`     | Question text, 4 options, the correct option, team (empty = league-wide), current `difficulty`, original `seed_difficulty`, `is_active` |
-| `quiz_sessions` | One quiz attempt: category, current and highest level, streak, score, progress, current question, status |
+| `quiz_sessions` | One quiz attempt: category, mode (`timed`, or `classic` for version 1 games), deadline, current and highest level, streak, score, questions answered, current question, status |
 | `answers`       | Every answer: chosen option, right or wrong, the question's difficulty and the player's level **at that moment**, and the time taken |
 
 Rules are enforced by the database itself as well as by the code: CHECK constraints
@@ -225,14 +239,16 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-194 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+221 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast
   and can't affect each other.
 - **Coverage:**
-  - the quiz rules as pure unit tests, including a scripted 10-question walkthrough and a
-    perfect score;
+  - the quiz rules as pure unit tests, including a scripted walkthrough and the clock's edge
+    cases (a wrong answer with half a second left, an answer in the grace period);
+  - the 90-second clock through the API, using a **fake clock** that tests move forward
+    instantly (`clock.advance(91)`), swapped in the same way as the test database;
   - every endpoint, including the error cases;
   - cheating attempts: answering the wrong question, answering after the quiz is finished,
     and reading another user's quiz;
@@ -306,6 +322,8 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
 |---|---|---|
 | **Quiz state on the server** | The client can't fake a score, skip questions or see answers early | More API calls and more DB writes than a client-side quiz |
 | **Quiz rules as pure functions** | Easy to read and unit-test without a database | The DB code must translate to and from `QuizState` |
+| **Store a deadline, not a "seconds left" counter** | Nothing has to tick: time left is just `deadline − now`, and ±1 second moves the deadline. Tests pass in a fake "now" | The browser's countdown is only a display, re-synced from `time_left_ms` in each reply |
+| **The server refuses late answers, with a 1-second grace** | Pausing the browser's JavaScript can't buy extra time | A late answer in the grace period ends the quiz, so the grace can't be used to keep playing |
 | **JWT in `localStorage`** | Simple; works with a separate API and with Swagger's Authorize button | Any script on the page can read it, so an XSS bug could steal it. An **HttpOnly cookie** is safer from XSS but brings CSRF protection and cookie configuration. Mitigated here by React escaping rendered text, and by 60-minute tokens |
 | **Strings plus CHECK constraints, not Postgres ENUMs** | Easy to change with Alembic later | Allowed values are listed in both the model and the database |
 | **Row lock (`SELECT … FOR UPDATE`) when answering** | Two simultaneous requests can't both answer the same question | A tiny wait for the second request |

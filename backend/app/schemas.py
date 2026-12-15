@@ -13,8 +13,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.quiz_engine import QUESTIONS_PER_QUIZ
-
 
 # --- Auth ---------------------------------------------------------------------
 class UserCreate(BaseModel):
@@ -81,13 +79,17 @@ class QuizOut(BaseModel):
     id: int
     league_id: int
     team_id: int | None
+    mode: str
     status: str
     current_level: str
     highest_level: str
     streak: int
     score: int
     questions_answered: int
-    total_questions: int = QUESTIONS_PER_QUIZ
+    # Milliseconds left on the clock when this reply was made. The browser
+    # counts down from here using its own clock; it never sees the deadline
+    # itself, so a phone with the wrong time still shows the right countdown.
+    time_left_ms: int = 0
     started_at: datetime
     finished_at: datetime | None
 
@@ -110,6 +112,7 @@ class AnswerResult(BaseModel):
     correct_option: str  # safe to reveal now that the player has answered
     points_earned: int
     level_change: Literal["up", "down"] | None
+    seconds_change: int  # +1 for a right answer, -1 for a wrong one, 0 if it came in late
     quiz: QuizOut
     next_question: QuestionOut | None  # None when the quiz has just finished
 

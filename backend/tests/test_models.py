@@ -4,12 +4,16 @@ These check our constraints really work, so bad data is rejected even if
 there's a bug in the Python code.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Answer, Base, League, Question, QuizSession, Team, User
+
+DEADLINE = datetime(2026, 12, 14, 12, 1, 30, tzinfo=UTC)
 
 
 # --- Small helpers that create valid rows -------------------------------------
@@ -54,7 +58,7 @@ def test_new_quiz_session_gets_starting_defaults(db):
     db.add(user)
     db.flush()
 
-    quiz = QuizSession(user_id=user.id, league_id=league.id)
+    quiz = QuizSession(user_id=user.id, league_id=league.id, deadline_at=DEADLINE)
     db.add(quiz)
     db.flush()
     db.refresh(quiz)  # reload, to see the values the database filled in
@@ -65,6 +69,7 @@ def test_new_quiz_session_gets_starting_defaults(db):
     assert quiz.score == 0
     assert quiz.questions_answered == 0
     assert quiz.status == "in_progress"
+    assert quiz.mode == "timed"
     assert quiz.started_at is not None
 
 
@@ -119,7 +124,7 @@ def test_same_question_cannot_be_answered_twice_in_one_quiz(db):
     user = User(username="alex", password_hash="x")
     db.add(user)
     db.flush()
-    quiz = QuizSession(user_id=user.id, league_id=league.id)
+    quiz = QuizSession(user_id=user.id, league_id=league.id, deadline_at=DEADLINE)
     db.add(quiz)
     db.flush()
 
@@ -143,12 +148,48 @@ def test_same_question_cannot_be_answered_twice_in_one_quiz(db):
         db.flush()
 
 
-def test_quiz_cannot_have_more_than_ten_questions_answered(db):
+@pytest.fixture
+def user_and_league(db):
     league = make_league(db)
     user = User(username="alex", password_hash="x")
     db.add(user)
     db.flush()
+    return user, league
 
-    db.add(QuizSession(user_id=user.id, league_id=league.id, questions_answered=11))
-    with pytest.raises(IntegrityError):
+
+def test_timed_quiz_needs_a_deadline(db, user_and_league):
+    user, league = user_and_league
+
+    db.add(QuizSession(user_id=user.id, league_id=league.id, mode="timed", deadline_at=None))
+    with pytest.raises(IntegrityError, match="ck_quiz_sessions_timed_has_deadline"):
+        db.flush()
+
+
+def test_old_classic_quiz_needs_no_deadline(db, user_and_league):
+    user, league = user_and_league
+
+    db.add(QuizSession(user_id=user.id, league_id=league.id, mode="classic", deadline_at=None))
+    db.flush()  # no error
+
+
+def test_quiz_rejects_unknown_mode(db, user_and_league):
+    user, league = user_and_league
+
+    db.add(QuizSession(user_id=user.id, league_id=league.id, mode="blitz", deadline_at=DEADLINE))
+    with pytest.raises(IntegrityError, match="ck_quiz_sessions_mode"):
+        db.flush()
+
+
+def test_timed_quiz_can_have_more_than_ten_answers(db, user_and_league):
+    user, league = user_and_league
+
+    db.add(QuizSession(user_id=user.id, league_id=league.id, deadline_at=DEADLINE, questions_answered=25))
+    db.flush()  # no error: the old "at most 10" rule is gone
+
+
+def test_questions_answered_cannot_be_negative(db, user_and_league):
+    user, league = user_and_league
+
+    db.add(QuizSession(user_id=user.id, league_id=league.id, deadline_at=DEADLINE, questions_answered=-1))
+    with pytest.raises(IntegrityError, match="ck_quiz_sessions_questions_answered_not_negative"):
         db.flush()

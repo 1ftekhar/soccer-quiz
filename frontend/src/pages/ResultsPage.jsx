@@ -5,12 +5,13 @@ import { Link, useParams } from "react-router";
 import { api } from "../api.js";
 import LevelBadge from "../components/LevelBadge.jsx";
 
-const MAX_SCORE = 21; // a perfect quiz: easy x3 + medium x3 + hard x4
-
-function headline(score) {
-  if (score === MAX_SCORE) return "Perfect score! 🏆";
-  if (score >= 15) return "Brilliant! 🔥";
-  if (score >= 8) return "Good game! 👏";
+// A timed quiz has no maximum score, so the headline follows accuracy instead.
+function headline(correct, answered) {
+  if (answered === 0) return "Time's up! ⏱";
+  const accuracy = correct / answered;
+  if (accuracy === 1) return "Flawless! 🏆";
+  if (accuracy >= 0.8) return "Brilliant! 🔥";
+  if (accuracy >= 0.5) return "Good game! 👏";
   return "Keep practising! 💪";
 }
 
@@ -58,13 +59,15 @@ export default function ResultsPage() {
 
   return (
     <section className="rounded-xl bg-white p-8 text-center shadow-sm">
-      <h1 className="text-3xl font-bold text-pitch-900">{headline(quiz.score)}</h1>
+      <h1 className="text-3xl font-bold text-pitch-900">
+        {headline(quiz.correct_answers, quiz.questions_answered)}
+      </h1>
       <p className="mt-2 text-6xl font-extrabold text-pitch-700">{quiz.score}</p>
-      <p className="text-slate-500">points out of a possible {MAX_SCORE}</p>
+      <p className="text-slate-500">points</p>
 
       <dl className="mt-8 grid gap-3 sm:grid-cols-3">
         <Stat label="Correct answers">
-          {quiz.correct_answers} / {quiz.total_questions}
+          {quiz.correct_answers} / {quiz.questions_answered}
         </Stat>
         <Stat label="Highest level">
           <LevelBadge level={quiz.highest_level} />

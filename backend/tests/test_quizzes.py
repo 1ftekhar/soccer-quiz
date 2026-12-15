@@ -3,7 +3,12 @@
 They use the seeded sample questions and a logged-in player (fixtures from
 conftest.py). To answer "correctly" or "wrongly" on purpose, the tests look
 up the real answer in the database, which only the server can see.
+
+Tests about the 90-second clock use the `clock` fixture, which freezes time
+and lets a test jump ahead instantly.
 """
+
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -51,17 +56,19 @@ def play(client, headers, db, results):
 
 
 # --- ① Start ------------------------------------------------------------------
-def test_start_league_quiz(client, seeded, auth_headers):
+def test_start_league_quiz(client, seeded, auth_headers, clock):
     response = start(client, auth_headers, league_id(seeded))
 
     assert response.status_code == 201
     quiz = response.json()["quiz"]
+    assert quiz["mode"] == "timed"
+    assert quiz["time_left_ms"] == 90_000
     assert quiz["status"] == "in_progress"
     assert quiz["current_level"] == "easy"
     assert quiz["score"] == 0
     assert quiz["questions_answered"] == 0
-    assert quiz["total_questions"] == 10
     assert quiz["team_id"] is None
+    assert "total_questions" not in quiz  # there's no fixed number any more
 
 
 def test_first_question_is_easy_and_hides_the_answer(client, seeded, auth_headers):
@@ -244,17 +251,28 @@ def test_invalid_option_letter_is_rejected(client, seeded, auth_headers):
 
 
 # --- A whole quiz -------------------------------------------------------------
-def test_full_quiz_finishes_after_ten_answers(client, seeded, auth_headers):
-    quiz_id, responses = play(client, auth_headers, seeded, [True] * 10)
+def test_quiz_goes_on_past_ten_questions(client, seeded, auth_headers):
+    _, responses = play(client, auth_headers, seeded, [True] * 12)
 
     last = responses[-1]
-    assert last["quiz"]["status"] == "finished"
-    assert last["quiz"]["questions_answered"] == 10
-    assert last["quiz"]["finished_at"] is not None
-    assert last["next_question"] is None
-    # easy x3 + medium x3 + hard x4 = 3 + 6 + 12
-    assert last["quiz"]["score"] == 21
-    assert all(r["next_question"] for r in responses[:-1])
+    assert last["quiz"]["status"] == "in_progress"
+    assert last["quiz"]["questions_answered"] == 12
+    assert last["next_question"] is not None
+
+
+def test_quiz_ends_early_when_a_category_runs_out_of_questions(client, seeded, auth_headers):
+    # Liverpool has 10 questions. A fast player can answer them all in time.
+    body = start(client, auth_headers, league_id(seeded), team_id(seeded, "Liverpool")).json()
+    quiz_id, question = body["quiz"]["id"], body["question"]
+
+    for _ in range(10):
+        reply = answer(client, auth_headers, seeded, quiz_id, question["id"], correct=True).json()
+        question = reply["next_question"]
+
+    assert reply["next_question"] is None
+    assert reply["quiz"]["status"] == "finished"
+    assert reply["quiz"]["questions_answered"] == 10
+    assert reply["quiz"]["time_left_ms"] == 0  # a finished quiz has no clock
 
 
 def test_no_question_is_repeated_within_a_quiz(client, seeded, auth_headers):
@@ -285,9 +303,26 @@ def test_falls_back_to_nearest_level_when_a_level_runs_out(client, seeded, auth_
 
 # --- After the quiz is finished -----------------------------------------------
 @pytest.fixture
-def finished_quiz_id(client, seeded, auth_headers):
+def finished_quiz_id(client, seeded, auth_headers, clock):
+    """A quiz with 8 right and 2 wrong answers, then the clock runs out."""
     quiz_id, _ = play(client, auth_headers, seeded, [True] * 8 + [False] * 2)
+    clock.advance(100)  # 90 s + 8 - 2 = 96 s on the clock: well past it
+    client.get(f"/quizzes/{quiz_id}", headers=auth_headers)  # the results page looks, and it finishes
     return quiz_id
+
+
+def test_an_expired_quiz_refuses_answers_even_for_the_wrong_question(client, seeded, auth_headers, clock):
+    quiz_id, _ = play(client, auth_headers, seeded, [True])
+    clock.advance(100)
+
+    response = client.post(
+        f"/quizzes/{quiz_id}/answer",
+        json={"question_id": seeded.scalar(select(Question.id)), "chosen_option": "A"},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Time is up"}
 
 
 def test_cannot_answer_a_finished_quiz(client, seeded, auth_headers, finished_quiz_id):
@@ -321,6 +356,118 @@ def test_summary_of_a_finished_quiz(client, auth_headers, finished_quiz_id):
     assert summary["score"] == 15
     assert summary["highest_level"] == "hard"
     assert summary["current_level"] == "easy"
+
+
+# --- The clock ----------------------------------------------------------------
+START_TIME = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)  # when `clock` starts
+
+
+@pytest.fixture
+def timed(client, seeded, auth_headers, clock):
+    """Starts a quiz at the clock's start time; returns (quiz_id, first question)."""
+    body = start(client, auth_headers, league_id(seeded)).json()
+    return body["quiz"]["id"], body["question"]
+
+
+def test_the_clock_counts_down(client, auth_headers, clock, timed):
+    quiz_id, _ = timed
+
+    clock.advance(30)
+    summary = client.get(f"/quizzes/{quiz_id}", headers=auth_headers).json()
+
+    assert summary["status"] == "in_progress"
+    assert summary["time_left_ms"] == 60_000
+
+
+def test_a_right_answer_adds_a_second(client, seeded, auth_headers, clock, timed):
+    quiz_id, question = timed
+
+    clock.advance(10)
+    result = answer(client, auth_headers, seeded, quiz_id, question["id"], correct=True).json()
+
+    assert result["seconds_change"] == 1
+    assert result["quiz"]["time_left_ms"] == 81_000  # 80 left, +1
+
+
+def test_a_wrong_answer_takes_a_second_away(client, seeded, auth_headers, clock, timed):
+    quiz_id, question = timed
+
+    clock.advance(10)
+    result = answer(client, auth_headers, seeded, quiz_id, question["id"], correct=False).json()
+
+    assert result["seconds_change"] == -1
+    assert result["quiz"]["time_left_ms"] == 79_000  # 80 left, -1
+
+
+def test_the_deadline_is_stored_on_the_server(client, seeded, auth_headers, clock, timed):
+    quiz_id, question = timed
+
+    answer(client, auth_headers, seeded, quiz_id, question["id"], correct=True)
+
+    deadline = seeded.get(QuizSession, quiz_id).deadline_at
+    assert deadline == START_TIME.replace(minute=1, second=31)  # 12:01:30, +1 second
+
+
+def test_a_wrong_answer_with_under_a_second_left_ends_the_quiz(client, seeded, auth_headers, clock, timed):
+    quiz_id, question = timed
+
+    clock.advance(89.5)
+    result = answer(client, auth_headers, seeded, quiz_id, question["id"], correct=False).json()
+
+    assert result["quiz"]["status"] == "finished"
+    assert result["next_question"] is None
+    assert result["quiz"]["finished_at"] == "2026-12-14T12:01:29.500000Z"  # the moment it ended
+
+
+def test_an_answer_just_after_the_deadline_counts_but_ends_the_quiz(client, seeded, auth_headers, clock, timed):
+    # Sent in time, but delayed by the network: within the 1-second grace period.
+    quiz_id, question = timed
+
+    clock.advance(90.4)
+    response = answer(client, auth_headers, seeded, quiz_id, question["id"], correct=True)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["points_earned"] == 1  # it counts...
+    assert result["seconds_change"] == 0  # ...earns no extra time...
+    assert result["quiz"]["status"] == "finished"  # ...and the whistle has gone
+    assert result["quiz"]["finished_at"] == "2026-12-14T12:01:30Z"
+
+
+def test_an_answer_after_the_grace_period_is_refused(client, seeded, auth_headers, clock, timed):
+    quiz_id, question = timed
+
+    clock.advance(91)
+    response = answer(client, auth_headers, seeded, quiz_id, question["id"], correct=True)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Time is up"}
+    quiz = seeded.get(QuizSession, quiz_id)
+    assert quiz.status == "finished"
+    assert quiz.score == 0  # the late answer earned nothing...
+    assert seeded.scalar(select(Answer).where(Answer.quiz_session_id == quiz_id)) is None  # ...and wasn't saved
+
+
+def test_an_abandoned_quiz_is_finished_when_next_looked_at(client, auth_headers, clock, timed):
+    # The player closed the tab: no answer ever arrives to end the quiz.
+    quiz_id, _ = timed
+
+    clock.advance(600)
+    summary = client.get(f"/quizzes/{quiz_id}", headers=auth_headers).json()
+
+    assert summary["status"] == "finished"
+    assert summary["time_left_ms"] == 0
+    assert summary["finished_at"] == "2026-12-14T12:01:30Z"  # at the deadline, not when we looked
+
+
+def test_no_current_question_once_time_is_up(client, auth_headers, clock, timed):
+    quiz_id, _ = timed
+
+    clock.advance(90)
+    response = client.get(f"/quizzes/{quiz_id}/question", headers=auth_headers)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "This quiz is already finished"}
 
 
 # --- Privacy: other players' quizzes ------------------------------------------
