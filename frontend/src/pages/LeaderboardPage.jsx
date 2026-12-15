@@ -1,8 +1,10 @@
-// The leaderboard: each player's best score in a category, with a podium for
-// the top three, the rest as a list, and your own position pinned at the bottom.
+// The leaderboard: each player's best score in a category. The top three
+// stand on the pitch as shirts with their place on the back; everyone else
+// is on a team sheet below, and your own position is pinned at the bottom.
 //
-// The category lives in the URL (?league_id=1 or ?team_id=2), not only in
-// React state. That way a filtered view can be shared or bookmarked, the Back
+// Filters: a tab per league (ALL, ENG, ESP…), then that league's clubs as
+// code tags. The choice lives in the URL (?league_id=1 or ?team_id=2), not
+// only in React state, so a view can be shared or bookmarked, the Back
 // button works, and other pages (like the results) can link straight to it.
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -11,15 +13,12 @@ import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
 import Avatar from "../components/Avatar.jsx";
-import ClubBadge from "../components/ClubBadge.jsx";
+import CodeTag from "../components/CodeTag.jsx";
 import CountUp from "../components/CountUp.jsx";
-import LevelBadge from "../components/LevelBadge.jsx";
-import { Button, Icon, SegmentedToggle } from "../components/ui.jsx";
-
-const VIEWS = [
-  { value: "leagues", label: "Leagues" },
-  { value: "teams", label: "Teams" },
-];
+import PitchHeader from "../components/PitchHeader.jsx";
+import ScoreBug from "../components/ScoreBug.jsx";
+import Shirt from "../components/Shirt.jsx";
+import { Button } from "../components/ui.jsx";
 
 // The URL's search params <-> the chosen category: { kind: "all" | "league" | "team", id }.
 function categoryFromParams(params) {
@@ -40,116 +39,144 @@ const rise = {
   shown: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } },
 };
 
-// ---- Category chips -------------------------------------------------------------
-// A sideways-scrolling row. The teal highlight slides to the chosen chip (layoutId).
-function Chip({ selected, onClick, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className="press relative flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium shadow-[0_2px_8px_rgb(29_77_82/0.06)]"
-    >
-      {selected && (
-        <motion.span
-          layoutId="board-chip"
-          className="absolute inset-0 rounded-full bg-teal-700"
-          transition={{ type: "spring", stiffness: 500, damping: 35 }}
-        />
-      )}
-      <span className={`relative flex items-center gap-2 transition-colors ${selected ? "text-white" : "text-ink"}`}>
-        {children}
-      </span>
-    </button>
-  );
-}
-
-// ---- The podium -------------------------------------------------------------------
-// Second, first, third from left to right. Each column grows up from the floor
-// (scaleY from 0, anchored at the bottom), first place tallest, with a crown.
-const PODIUM = {
-  1: { height: 112, block: "bg-teal-700 text-white", delay: 0.25 },
-  2: { height: 84, block: "bg-teal-600 text-white", delay: 0.1 },
-  3: { height: 64, block: "bg-coral-500 text-white", delay: 0.4 },
+// ---- The top three: shirts on the pitch -------------------------------------------
+// Second, first, third from left to right. Each shirt drops in with a bounce,
+// first place biggest and in coral.
+const PLACES = {
+  1: { size: 76, colour: "#D9826F", trim: "#FFFFFF", delay: 0.2 },
+  2: { size: 58, colour: "#FBF7F3", trim: "#1D4D52", delay: 0.05 },
+  3: { size: 58, colour: "#163B3F", trim: "#FBF7F3", delay: 0.35 },
 };
 
-function PodiumPlace({ entry, isMe, rowRef }) {
-  const place = PODIUM[entry.rank];
-  return (
-    <div ref={isMe ? rowRef : undefined} className="flex flex-1 flex-col items-center">
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: place.delay + 0.3 }}
-        className="relative flex flex-col items-center"
-      >
-        {entry.rank === 1 && (
-          <motion.span
-            initial={{ scale: 0, rotate: -30 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.8 }}
-            className="mb-1 text-coral-500"
-          >
-            <Icon name="crown" className="h-7 w-7" />
-          </motion.span>
-        )}
-        <Avatar
-          username={entry.username}
-          size={entry.rank === 1 ? 60 : 48}
-          className={isMe ? "ring-3 ring-coral-500 ring-offset-2 ring-offset-cream" : ""}
-        />
-        <span className="mt-1.5 max-w-24 truncate text-sm font-medium">{entry.username}</span>
-        <span className="font-serif text-xl leading-tight text-teal-700">
-          <CountUp value={entry.score} from={0} duration={1} />
-        </span>
-      </motion.div>
-      <motion.div
-        initial={{ scaleY: 0 }}
-        animate={{ scaleY: 1 }}
-        transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1], delay: place.delay }}
-        style={{ height: place.height, originY: 1 }}
-        className={`mt-2 flex w-full items-start justify-center rounded-t-2xl pt-2 font-serif text-2xl ${place.block}`}
-      >
-        {entry.rank}
-      </motion.div>
-    </div>
-  );
-}
-
-function Podium({ entries, myName, myRowRef }) {
+function TopThree({ entries, myName, myRowRef }) {
   const byRank = Object.fromEntries(entries.map((entry) => [entry.rank, entry]));
   return (
-    <div className="flex items-end gap-2.5 px-2" aria-label="Top three">
-      {[2, 1, 3].map((rank) =>
-        byRank[rank] ? (
-          <PodiumPlace key={rank} entry={byRank[rank]} isMe={byRank[rank].username === myName} rowRef={myRowRef} />
-        ) : (
-          <div key={rank} className="flex-1" />
-        ),
-      )}
+    <ol className="mt-5 flex items-end justify-center gap-5" aria-label="Top three">
+      {[2, 1, 3].map((rank) => {
+        const entry = byRank[rank];
+        if (!entry) return <li key={rank} className="w-20" />;
+        const place = PLACES[rank];
+        const isMe = entry.username === myName;
+        return (
+          <motion.li
+            key={rank}
+            ref={isMe ? myRowRef : undefined}
+            initial={{ opacity: 0, y: -24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 380, damping: 16, delay: place.delay }}
+            className="flex w-20 flex-col items-center text-center"
+          >
+            <Shirt number={rank} colour={place.colour} trim={place.trim} size={place.size} />
+            <span
+              className={`mt-1.5 max-w-full truncate rounded-full px-2 py-0.5 font-label text-[11px] tracking-wide uppercase ${
+                isMe ? "bg-coral-500" : ""
+              }`}
+            >
+              {entry.username}
+            </span>
+            <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[30px]" : "text-[24px]"}`}>
+              <CountUp value={entry.score} from={0} duration={1} />
+            </span>
+          </motion.li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ---- One row of the team sheet ----------------------------------------------------------
+function Row({ entry, highlight = false }) {
+  return (
+    <div className={`flex items-center gap-3 px-4 py-2.5 ${highlight ? "bg-coral-100" : ""}`}>
+      <span className="w-6 text-center font-score text-lg leading-none">{entry.rank}</span>
+      <Avatar username={entry.username} size={30} />
+      <span className="min-w-0 flex-1 truncate font-label text-sm tracking-wide uppercase">
+        {entry.username}
+        {highlight && <span className="ml-1.5 text-[11px] text-coral-700">You</span>}
+      </span>
+      <span className="font-score text-xl leading-none tracking-wide">{entry.score}</span>
     </div>
   );
 }
 
-// ---- One row of the list (and the pinned "you" row) -----------------------------------
-function Row({ entry, highlight = false }) {
+// ---- Filters -------------------------------------------------------------------------
+// A tab per league. The coral underline slides to the chosen tab (layoutId).
+function LeagueTabs({ leagues, activeLeagueId, onChoose }) {
+  const tabs = [{ id: null, code: "All", label: "All leagues" }, ...leagues.map((l) => ({ id: l.id, code: l.short_name, label: l.name }))];
   return (
-    <div
-      className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${
-        highlight ? "bg-coral-100 ring-1 ring-coral-400" : "bg-white shadow-[0_2px_10px_rgb(29_77_82/0.05)]"
+    <div role="tablist" className="-mx-5 flex gap-1 border-b border-sand px-4">
+      {tabs.map((tab) => {
+        const selected = tab.id === activeLeagueId;
+        return (
+          <button
+            key={tab.code}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-label={tab.label}
+            onClick={() => onChoose(tab.id)}
+            className={`press relative px-2.5 pt-3 pb-2.5 font-label text-[13px] tracking-[0.14em] uppercase transition-colors ${
+              selected ? "text-teal-700" : "text-muted"
+            }`}
+          >
+            {tab.code}
+            {selected && (
+              <motion.span
+                layoutId="league-tab"
+                className="absolute inset-x-1 -bottom-px h-0.5 rounded-full bg-coral-500"
+                transition={{ type: "spring", stiffness: 500, damping: 35 }}
+              />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// That league's clubs, as code tags. "All" means the whole league.
+function ClubTags({ league, activeTeamId, onChoose }) {
+  const tagButton = (key, selected, label, onClick, tag) => (
+    <motion.button
+      key={key}
+      type="button"
+      aria-pressed={selected}
+      aria-label={label}
+      onClick={onClick}
+      whileTap={{ scale: 0.9 }}
+      className={`shrink-0 rounded-[10px] p-0.5 transition-[box-shadow,opacity] ${
+        selected ? "opacity-100 ring-2 ring-coral-500" : "opacity-60 hover:opacity-90"
       }`}
     >
-      <span className="w-6 text-center text-sm font-semibold text-muted tabular-nums">{entry.rank}</span>
-      <Avatar username={entry.username} size={36} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">
-          {entry.username}
-          {highlight && <span className="ml-1.5 text-xs font-normal text-coral-700">(you)</span>}
-        </span>
-      </span>
-      <LevelBadge level={entry.highest_level} />
-      <span className="w-10 text-right font-serif text-xl text-teal-700">{entry.score}</span>
-    </div>
+      {tag}
+    </motion.button>
+  );
+  return (
+    <motion.div
+      key={league.id}
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-3 pb-1"
+    >
+      {tagButton(
+        "all",
+        activeTeamId === null,
+        `All of ${league.name}`,
+        () => onChoose(null),
+        <CodeTag code="All" colour={league.colour} trim={league.secondary_colour} />,
+      )}
+      {league.teams
+        .filter((team) => team.playable)
+        .map((team) =>
+          tagButton(
+            team.id,
+            team.id === activeTeamId,
+            team.name,
+            () => onChoose(team.id),
+            <CodeTag code={team.short_name} colour={team.colour} trim={team.secondary_colour} />,
+          ),
+        )}
+    </motion.div>
   );
 }
 
@@ -158,21 +185,20 @@ export default function LeaderboardPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const category = categoryFromParams(searchParams);
-  const view = category.kind === "team" ? "teams" : "leagues";
 
   const [leagues, setLeagues] = useState([]);
   const [entries, setEntries] = useState(null); // null = loading
   const [me, setMe] = useState(null); // your own row, if you've played this category
   const [error, setError] = useState(null);
-  const myRowRef = useRef(null); // your own row in the list or on the podium, if it's there
+  const myRowRef = useRef(null); // your own row in the list or on the pitch, if it's there
   const [myRowOnScreen, setMyRowOnScreen] = useState(false);
 
-  // The categories, for the chips. Loaded once.
+  // The categories, for the tabs and tags. Loaded once.
   useEffect(() => {
     let ignore = false;
     api("/categories")
       .then((data) => {
-        if (!ignore) setLeagues(data);
+        if (!ignore) setLeagues(data.filter((league) => league.playable));
       })
       .catch(() => {}); // the "All" board still works without them
     return () => {
@@ -222,21 +248,16 @@ export default function LeaderboardPage() {
     return () => observer.disconnect();
   }, [entries]);
 
+  // Which league tab and club tag are lit. A club's league comes from the category list.
+  const teamLeague = category.kind === "team" ? leagues.find((l) => l.teams.some((t) => t.id === category.id)) : null;
+  const activeLeague = category.kind === "league" ? leagues.find((l) => l.id === category.id) : teamLeague;
+  const activeTeam = category.kind === "team" ? teamLeague?.teams.find((t) => t.id === category.id) : null;
+  const boardName = activeTeam?.name ?? activeLeague?.name ?? "All leagues";
+
   function choose(next) {
     setSearchParams(paramsFromCategory(next));
   }
 
-  const playableTeams = leagues.flatMap((league) => league.teams.filter((team) => team.playable));
-
-  function changeView(next) {
-    if (next === "teams") {
-      if (playableTeams.length > 0) choose({ kind: "team", id: playableTeams[0].id });
-    } else {
-      choose({ kind: "all", id: null });
-    }
-  }
-
-  const isSelected = (kind, id) => category.kind === kind && category.id === id;
   const topThree = entries?.slice(0, 3) ?? [];
   const rest = entries?.slice(3) ?? [];
   const myName = user?.username;
@@ -244,82 +265,66 @@ export default function LeaderboardPage() {
   return (
     // Extra room at the bottom when your row is pinned above the tab bar.
     <section className={me ? "pb-16" : undefined}>
-      <motion.header initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="font-serif text-[34px] leading-tight">Leaderboard</h1>
-        <p className="mt-1 text-sm text-muted">Each player's best score.</p>
-      </motion.header>
-
-      <div className="mt-5">
-        <SegmentedToggle id="board-view" options={VIEWS} value={view} onChange={changeView} />
-      </div>
-
-      {/* -mx-5 px-5: the chip row runs to the screen's edges, so it's clear it scrolls. */}
-      <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1">
-        {view === "leagues" ? (
-          <>
-            <Chip selected={category.kind === "all"} onClick={() => choose({ kind: "all", id: null })}>
-              All
-            </Chip>
-            {leagues
-              .filter((league) => league.playable)
-              .map((league) => (
-                <Chip
-                  key={league.id}
-                  selected={isSelected("league", league.id)}
-                  onClick={() => choose({ kind: "league", id: league.id })}
-                >
-                  {league.name}
-                </Chip>
-              ))}
-          </>
-        ) : (
-          playableTeams.map((team) => (
-            <Chip key={team.id} selected={isSelected("team", team.id)} onClick={() => choose({ kind: "team", id: team.id })}>
-              <ClubBadge team={team} size={22} />
-              {team.name}
-            </Chip>
-          ))
+      <PitchHeader markings="centre" className="min-h-60 pb-5">
+        <ScoreBug segments={[{ label: "Leaderboard" }, { label: boardName, tone: "coral" }]} />
+        {/* A new key per category replays the shirts' entrance when it changes. */}
+        {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} />}
+        {entries === null && !error && (
+          <div className="mt-6 flex justify-center gap-5" aria-label="Loading scores">
+            {[56, 72, 56].map((size, i) => (
+              <div key={i} className="animate-pulse rounded-xl bg-white/10" style={{ width: size, height: size }} />
+            ))}
+          </div>
         )}
-      </div>
+        {entries?.length === 0 && (
+          <div className="mt-6 text-center">
+            <p className="font-score text-[34px] leading-none tracking-wide">No scores yet</p>
+            <p className="mt-1 text-sm text-white/70">Be the first on this board.</p>
+          </div>
+        )}
+      </PitchHeader>
+
+      <LeagueTabs
+        leagues={leagues}
+        activeLeagueId={activeLeague?.id ?? null}
+        onChoose={(id) => choose(id === null ? { kind: "all", id: null } : { kind: "league", id })}
+      />
+      {activeLeague && (
+        <ClubTags
+          league={activeLeague}
+          activeTeamId={activeTeam?.id ?? null}
+          onChoose={(teamId) =>
+            choose(teamId === null ? { kind: "league", id: activeLeague.id } : { kind: "team", id: teamId })
+          }
+        />
+      )}
 
       {error && (
-        <p role="alert" className="mt-6 rounded-2xl bg-coral-100 p-3 text-sm text-coral-700">
+        <p role="alert" className="mt-5 rounded-2xl bg-coral-100 p-3 text-sm text-coral-700">
           {error}
         </p>
       )}
 
-      {!error && entries === null && (
-        <div className="mt-8 animate-pulse space-y-3" aria-label="Loading scores">
-          <div className="mx-auto h-40 rounded-3xl bg-sand/50" />
-          <div className="h-14 rounded-2xl bg-sand/50" />
-          <div className="h-14 rounded-2xl bg-sand/50" />
-        </div>
-      )}
-
       {entries?.length === 0 && (
-        <div className="mt-8 rounded-3xl bg-white p-6 text-center shadow-sm">
-          <p className="font-serif text-2xl">No scores yet</p>
-          <p className="mt-1 text-sm text-muted">Be the first on this board.</p>
-          <Button onClick={() => navigate("/play")} className="mt-5">
-            Play now
-          </Button>
-        </div>
+        <Button onClick={() => navigate("/play")} className="mt-6">
+          Play now
+        </Button>
       )}
 
-      {/* A new key per category replays the podium and list animations when it changes. */}
-      {entries?.length > 0 && (
-        <div key={query} className="mt-8">
-          <Podium entries={topThree} myName={myName} myRowRef={myRowRef} />
-          {rest.length > 0 && (
-            <motion.ol variants={list} initial="hidden" animate="shown" className="mt-5 space-y-2.5">
-              {rest.map((entry) => (
-                <motion.li key={entry.rank} variants={rise} ref={entry.username === myName ? myRowRef : undefined}>
-                  <Row entry={entry} highlight={entry.username === myName} />
-                </motion.li>
-              ))}
-            </motion.ol>
-          )}
-        </div>
+      {rest.length > 0 && (
+        <motion.ol
+          key={query}
+          variants={list}
+          initial="hidden"
+          animate="shown"
+          className="mt-4 divide-y divide-sand/70 overflow-hidden rounded-3xl border border-sand bg-white"
+        >
+          {rest.map((entry) => (
+            <motion.li key={entry.rank} variants={rise} ref={entry.username === myName ? myRowRef : undefined}>
+              <Row entry={entry} highlight={entry.username === myName} />
+            </motion.li>
+          ))}
+        </motion.ol>
       )}
 
       {/* Your position, pinned just above the tab bar, unless your real row is on screen. */}
@@ -333,8 +338,14 @@ export default function LeaderboardPage() {
             className="fixed inset-x-0 bottom-20 z-30 px-5"
             aria-label="Your position"
           >
-            <div className="mx-auto max-w-md shadow-[0_8px_24px_rgb(29_77_82/0.15)]">
-              <Row entry={me} highlight />
+            <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-teal-700 px-4 py-2.5 text-white shadow-[0_8px_24px_rgb(16_44_47/0.3)]">
+              <span className="w-6 text-center font-score text-lg leading-none">{me.rank}</span>
+              <Avatar username={me.username} size={30} />
+              <span className="min-w-0 flex-1 truncate font-label text-sm tracking-wide uppercase">
+                {me.username}
+                <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>
+              </span>
+              <span className="font-score text-xl leading-none tracking-wide">{me.score}</span>
             </div>
           </motion.div>
         )}

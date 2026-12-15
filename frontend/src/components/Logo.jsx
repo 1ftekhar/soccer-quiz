@@ -4,7 +4,7 @@
 // ball turns slowly and bobs. It's drawn in SVG, so it's sharp at any size.
 // The animations are CSS (in index.css), so "Reduce motion" stops them.
 export const APP_NAME = "Extra Time";
-export const TAGLINE = "Earn every second.";
+export const TAGLINE = "Earn every second";
 
 const RING = 2 * Math.PI * 38; // the ring's length, for the sweep animation
 

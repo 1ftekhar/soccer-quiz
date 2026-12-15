@@ -1,10 +1,12 @@
-// The log-in and sign-up screen: the animated logo, the app's name, a
-// username and password form, and a link to switch between the two.
+// The log-in and sign-up screen: a pitch with the animated logo bouncing on
+// it and the app's name in scoreboard type, then a username and password
+// form and a link to switch between the two.
 // This is the only screen that shows the app's name.
 import { motion } from "motion/react";
 import { useState } from "react";
 
 import Logo, { APP_NAME, TAGLINE } from "./Logo.jsx";
+import PitchHeader from "./PitchHeader.jsx";
 import { Button, TextField } from "./ui.jsx";
 
 // Motion "variants": named animation states. The parent tells its children
@@ -47,30 +49,33 @@ export default function AuthForm({ title, subtitle, submitLabel, onSubmit, foote
   const passwordRules = validate ? { minLength: 8, maxLength: 128 } : {};
 
   return (
-    <motion.section
-      variants={screen}
-      initial="hidden"
-      animate="shown"
-      className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-sm flex-col items-center pt-6 text-center"
-    >
-      <motion.div variants={rise}>
-        <Logo size={88} animated />
-      </motion.div>
-      <motion.p variants={rise} className="mt-3 font-serif text-[26px] leading-none text-teal-700">
-        {APP_NAME}
-      </motion.p>
-      <motion.p variants={rise} className="mt-1 text-[13px] text-muted">
-        {TAGLINE}
-      </motion.p>
+    <motion.section variants={screen} initial="hidden" animate="shown">
+      <PitchHeader markings="centre" className="pt-12 pb-9">
+        <div className="flex flex-col items-center text-center">
+          <motion.div
+            variants={{ hidden: { opacity: 0, y: -40 }, shown: { opacity: 1, y: 0 } }}
+            transition={{ type: "spring", stiffness: 300, damping: 11 }}
+          >
+            <Logo size={92} animated />
+          </motion.div>
+          <motion.p variants={rise} className="mt-4 font-score text-[52px] leading-none tracking-wide">
+            {APP_NAME}
+          </motion.p>
+          <motion.p variants={rise} className="mt-1 font-label text-xs tracking-[0.3em] text-coral-400 uppercase">
+            {TAGLINE}
+          </motion.p>
+        </div>
+      </PitchHeader>
 
-      <motion.h1 variants={rise} className="mt-9 font-serif text-[30px] leading-tight">
+      <div className="mx-auto max-w-sm">
+      <motion.h1 variants={rise} className="mt-7 font-serif text-[28px] leading-tight font-semibold">
         {title}
       </motion.h1>
       <motion.p variants={rise} className="mt-1 text-sm text-muted">
         {subtitle}
       </motion.p>
 
-      <motion.form variants={rise} onSubmit={handleSubmit} className="mt-7 w-full space-y-3 text-left">
+      <motion.form variants={rise} onSubmit={handleSubmit} className="mt-6 w-full space-y-3 text-left">
         <TextField
           icon="user"
           label="Username"
@@ -108,9 +113,10 @@ export default function AuthForm({ title, subtitle, submitLabel, onSubmit, foote
         </div>
       </motion.form>
 
-      <motion.p variants={rise} className="mt-5 text-sm font-medium text-teal-700">
+      <motion.p variants={rise} className="mt-4 text-center font-label text-sm tracking-wide text-teal-700 uppercase">
         {footer}
       </motion.p>
+      </div>
     </motion.section>
   );
 }

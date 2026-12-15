@@ -37,7 +37,7 @@ export function Button({ variant = "primary", className = "", onClick, children,
         addRipple(event);
         onClick?.(event);
       }}
-      className={`press relative w-full overflow-hidden rounded-full px-6 py-3.5 text-[15px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-500 disabled:opacity-60 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`press relative w-full overflow-hidden rounded-full px-6 py-3.5 font-label text-[15px] font-medium tracking-[0.14em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-500 disabled:opacity-60 ${BUTTON_STYLES[variant]} ${className}`}
     >
       {children}
     </button>
@@ -124,7 +124,7 @@ export function SegmentedToggle({ id, options, value, onChange }) {
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(option.value)}
-            className="press relative flex-1 rounded-full py-2.5 text-sm font-medium"
+            className="press relative flex-1 rounded-full py-2.5 font-label text-[13px] font-medium tracking-[0.14em] uppercase"
           >
             {selected && (
               <motion.span

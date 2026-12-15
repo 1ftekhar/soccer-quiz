@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api.js";
+import { categoryName } from "../categories.js";
 import QuestionCard from "../components/QuestionCard.jsx";
 import QuizStatus from "../components/QuizStatus.jsx";
 import { BottomSheet, Button } from "../components/ui.jsx";
@@ -35,7 +36,7 @@ export default function QuizPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [leaveOpen, setLeaveOpen] = useState(false); // the "Leave this quiz?" sheet
-  const [categoryName, setCategoryName] = useState(null); // "Arsenal" or "Premier League", for the score bug
+  const [name, setCategoryName] = useState(null); // "Arsenal" or "Premier League", for the score bug
 
   // Load the quiz and its current question. Because the server remembers
   // where the player is, this also works after a page refresh.
@@ -50,10 +51,8 @@ export default function QuizPage() {
         }
         const [current, categories] = await Promise.all([api(`/quizzes/${quizId}/question`), api("/categories")]);
         if (!ignore) {
-          // The quiz only has ids; find the names in the category list.
-          const league = categories.find((l) => l.id === summary.league_id);
-          const team = league?.teams.find((t) => t.id === summary.team_id);
-          setCategoryName(team?.name ?? league?.name ?? null);
+          // The quiz only has ids; find the name in the category list.
+          setCategoryName(categoryName(categories, summary.league_id, summary.team_id));
           setQuiz(summary);
           setEndsAt(endsAtFrom(summary.time_left_ms));
           setQuestion(current);
@@ -160,7 +159,7 @@ export default function QuizPage() {
     <section>
       <QuizStatus
         quiz={quiz}
-        categoryName={categoryName}
+        categoryName={name}
         questionNumber={questionNumber}
         msLeft={msLeft}
         result={result}
@@ -188,7 +187,7 @@ export default function QuizPage() {
       </AnimatePresence>
 
       <BottomSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} label="Leave this quiz?">
-        <h2 className="font-serif text-[26px]">Leave this quiz?</h2>
+        <h2 className="font-score text-[34px] leading-none tracking-wide">Leave this quiz?</h2>
         <p className="mt-2 text-[15px] text-muted">
           The clock keeps running without you. Your points so far still count.
         </p>

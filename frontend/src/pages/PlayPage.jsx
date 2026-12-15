@@ -235,7 +235,7 @@ export default function PlayPage() {
       </div>
 
       <BottomSheet open={rulesOpen} onClose={() => setRulesOpen(false)} label="How to play">
-        <h2 className="font-serif text-[26px]">How to play</h2>
+        <h2 className="font-score text-[34px] leading-none tracking-wide">How to play</h2>
         <ul className="mt-4 space-y-3.5">
           {RULES.map(([icon, text]) => (
             <li key={icon} className="flex gap-3 text-[15px] leading-snug">

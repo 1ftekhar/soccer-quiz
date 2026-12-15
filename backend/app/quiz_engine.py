@@ -202,3 +202,16 @@ def level_search_order(level: str) -> list[str]:
     index = LEVELS.index(level)
     # Sort by distance from the player's level; ties go to the easier level.
     return sorted(LEVELS, key=lambda other: (abs(LEVELS.index(other) - index), LEVELS.index(other)))
+
+
+def longest_streak(results: list[bool]) -> int:
+    """The longest run of right answers in a row, for the results screen.
+
+    results is each answer's is_correct, in the order they were given:
+        [True, True, False, True, True, True] -> 3
+    """
+    best = current = 0
+    for is_correct in results:
+        current = current + 1 if is_correct else 0
+        best = max(best, current)
+    return best

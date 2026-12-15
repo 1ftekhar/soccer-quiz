@@ -128,6 +128,7 @@ class QuizSummary(QuizOut):
     """A quiz plus how many answers were correct, for the results screen."""
 
     correct_answers: int
+    best_streak: int  # the most right answers in a row
 
 
 # --- Leaderboard --------------------------------------------------------------

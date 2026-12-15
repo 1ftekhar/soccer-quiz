@@ -7,6 +7,7 @@ from app.quiz_engine import (
     level_above,
     level_below,
     level_search_order,
+    longest_streak,
     points_for,
     score_answer,
 )
@@ -157,3 +158,19 @@ def test_full_quiz_walkthrough():
 )
 def test_level_search_order_prefers_own_level_then_nearest(level, expected):
     assert level_search_order(level) == expected
+
+
+# --- Best streak --------------------------------------------------------------
+@pytest.mark.parametrize(
+    "results, expected",
+    [
+        ([], 0),
+        ([False, False], 0),
+        ([True], 1),
+        ([True, True, False, True, True, True], 3),  # the longer, later run wins
+        ([True, True, True, False, True], 3),  # the longer, earlier run wins
+        ([True] * 12, 12),
+    ],
+)
+def test_longest_streak(results, expected):
+    assert longest_streak(results) == expected

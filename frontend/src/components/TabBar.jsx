@@ -90,7 +90,7 @@ export default function TabBar() {
             {user?.username.slice(0, 2).toUpperCase()}
           </span>
           <div>
-            <p className="font-serif text-2xl leading-tight">{user?.username}</p>
+            <p className="font-score text-[30px] leading-none tracking-wide">{user?.username}</p>
             <p className="text-sm text-muted">Signed in</p>
           </div>
         </div>

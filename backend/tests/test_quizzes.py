@@ -370,11 +370,21 @@ def test_summary_of_a_finished_quiz(client, auth_headers, finished_quiz_id):
     summary = response.json()
     assert summary["status"] == "finished"
     assert summary["correct_answers"] == 8
+    assert summary["best_streak"] == 8
     assert summary["questions_answered"] == 10
     # 8 right: easy x3 (3), medium x3 (6), hard x2 (6) = 15; then 2 wrong (hard -> medium -> easy)
     assert summary["score"] == 15
     assert summary["highest_level"] == "hard"
     assert summary["current_level"] == "easy"
+
+
+def test_summary_best_streak_is_the_longest_run_of_right_answers(client, seeded, auth_headers):
+    quiz_id, _ = play(client, auth_headers, seeded, [True, True, False, True, True, True, False, True])
+
+    summary = client.get(f"/quizzes/{quiz_id}", headers=auth_headers).json()
+
+    assert summary["best_streak"] == 3
+    assert summary["correct_answers"] == 6
 
 
 # --- The clock ----------------------------------------------------------------

@@ -6,52 +6,15 @@ import { AnimatePresence, motion } from "motion/react";
 
 import { formatClock } from "../useCountdown.js";
 import CountUp from "./CountUp.jsx";
+import LevelBars from "./LevelBars.jsx";
 import PitchHeader from "./PitchHeader.jsx";
 import ScoreBug from "./ScoreBug.jsx";
 import { Icon } from "./ui.jsx";
 
 // Same rule as the backend's quiz_engine.py.
 const STREAK_TO_LEVEL_UP = 3;
-const LEVELS = ["easy", "medium", "hard"];
 // The time bar is full at the starting 90 seconds (bonus seconds keep it full).
 const FULL_MS = 90_000;
-
-// Signal bars: one lit for easy, two for medium, three for hard.
-function LevelBadge({ level }) {
-  const lit = LEVELS.indexOf(level) + 1;
-  return (
-    <span className="flex items-center gap-1.5 rounded-full bg-white/15 py-1 pr-3 pl-2.5">
-      <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <motion.rect
-            key={i}
-            x={i * 6}
-            y={10 - i * 4}
-            width="4"
-            height={4 + i * 4}
-            rx="1"
-            // The colour fades between lit and unlit when the level changes.
-            animate={{ fill: i < lit ? "#D9826F" : "rgba(255,255,255,0.35)" }}
-            transition={{ duration: 0.3 }}
-          />
-        ))}
-      </svg>
-      {/* key={level}: a new level slides its name in. */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={level}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          className="font-label text-xs font-medium tracking-[0.14em] uppercase"
-        >
-          <span className="sr-only">Level: </span>
-          {level}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
 
 // A small football, drawn in SVG: a white circle with dark patches.
 function Ball() {
@@ -128,7 +91,7 @@ export default function QuizStatus({ quiz, categoryName, questionNumber, msLeft,
               Matchday {String(questionNumber).padStart(2, "0")}
             </motion.p>
           </AnimatePresence>
-          <LevelBadge level={quiz.current_level} />
+          <LevelBars level={quiz.current_level} className="rounded-full bg-white/15 py-1 pr-3 pl-2.5" />
         </div>
       </PitchHeader>
 

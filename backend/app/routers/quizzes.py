@@ -25,6 +25,7 @@ from app.quiz_engine import (
     first_deadline,
     is_time_up,
     level_search_order,
+    longest_streak,
     time_left_ms,
 )
 from app.schemas import (
@@ -284,9 +285,17 @@ def quiz_summary(quiz_id: int, db: DbSession, user: CurrentUser, now: Now) -> Qu
     """⑤ The quiz's state and results: score, levels, and how many were correct."""
     quiz = get_own_quiz(db, quiz_id, user)
     finish_if_time_up(db, quiz, now)
-    correct_answers = db.scalar(
-        select(func.count())
-        .select_from(Answer)
-        .where(Answer.quiz_session_id == quiz.id, Answer.is_correct)
+    # Each answer's right/wrong, in the order given (a quiz has at most a few
+    # dozen answers, so loading them all is cheap). Both numbers come from it.
+    results = list(
+        db.scalars(
+            select(Answer.is_correct)
+            .where(Answer.quiz_session_id == quiz.id)
+            .order_by(Answer.answered_at, Answer.id)
+        )
     )
-    return QuizSummary(**quiz_out(quiz, now).model_dump(), correct_answers=correct_answers)
+    return QuizSummary(
+        **quiz_out(quiz, now).model_dump(),
+        correct_answers=sum(results),
+        best_streak=longest_streak(results),
+    )

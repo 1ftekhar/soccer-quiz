@@ -1,62 +1,88 @@
-// The end of a quiz: a trophy, a headline, a ring showing how many answers
-// were right with the score counting up inside it, and four stats.
+// Full time: the end of a quiz, as a match result. A pitch header with
+// "FULL TIME" in the score bug and a big scoreboard (YOU 12 – 4 QUIZ: right
+// answers against wrong ones), then a match report.
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api.js";
+import { categoryName } from "../categories.js";
 import CountUp from "../components/CountUp.jsx";
-import LevelBadge from "../components/LevelBadge.jsx";
-import ScoreRing from "../components/ScoreRing.jsx";
-import { Button, Icon } from "../components/ui.jsx";
+import LevelBars from "../components/LevelBars.jsx";
+import PitchHeader from "../components/PitchHeader.jsx";
+import ScoreBug from "../components/ScoreBug.jsx";
+import { Button } from "../components/ui.jsx";
 import { formatClock } from "../useCountdown.js";
 
-// A timed quiz has no maximum score, so the headline follows accuracy instead.
-function headline(correct, answered) {
-  if (answered === 0) return "Time's up!";
+// A timed quiz has no maximum score, so the verdict follows accuracy instead.
+function verdict(correct, answered) {
+  if (answered === 0) return "No shots taken";
   const accuracy = correct / answered;
-  if (accuracy === 1) return "Flawless!";
-  if (accuracy >= 0.8) return "Brilliant!";
-  if (accuracy >= 0.5) return "Good game!";
-  return "Keep practising!";
+  if (accuracy === 1) return "Clean sheet!";
+  if (accuracy >= 0.8) return "Man of the match!";
+  if (accuracy >= 0.5) return "Solid performance";
+  return "Back to training";
 }
 
-// The page builds up in order: trophy, headline, ring, then the stats one by one.
-const page = { hidden: {}, shown: { transition: { staggerChildren: 0.08 } } };
+// The page builds up in order: header, scoreboard, then the report one stat at a time.
+const page = { hidden: {}, shown: { transition: { staggerChildren: 0.07 } } };
 const rise = {
   hidden: { opacity: 0, y: 14 },
   shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } },
 };
 
-function Stat({ icon, iconClass, label, children }) {
+function Stat({ label, children }) {
   return (
-    <motion.div variants={rise} className="rounded-3xl bg-white p-4 shadow-[0_2px_12px_rgb(29_77_82/0.06)]">
-      <dt className="flex items-center gap-2 text-xs font-medium text-muted">
-        <span className={`flex h-6 w-6 items-center justify-center rounded-full ${iconClass}`}>
-          <Icon name={icon} className="h-3.5 w-3.5" />
-        </span>
-        {label}
-      </dt>
-      <dd className="mt-2 font-serif text-[28px] leading-none">{children}</dd>
+    <motion.div variants={rise} className="rounded-2xl border border-sand bg-white px-4 py-3">
+      <dt className="font-label text-[11px] tracking-[0.16em] text-muted uppercase">{label}</dt>
+      <dd className="mt-1 flex h-8 items-center font-score text-[30px] leading-none tracking-wide">{children}</dd>
     </motion.div>
   );
 }
 
+// Yellow cards, one per wrong answer (after 8, a number instead).
+function Cards({ count }) {
+  if (count === 0) return "0";
+  if (count > 8) {
+    return (
+      <span className="flex items-center gap-2">
+        <span className="inline-block h-6 w-4 rotate-6 rounded-[2px] bg-card" aria-hidden="true" />× {count}
+      </span>
+    );
+  }
+  return (
+    <span className="flex gap-1" aria-label={`${count} yellow cards`}>
+      {Array.from({ length: count }, (_, i) => (
+        <motion.span
+          key={i}
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: 1, rotate: 6 }}
+          transition={{ type: "spring", stiffness: 400, damping: 14, delay: 0.6 + i * 0.08 }}
+          className="inline-block h-6 w-4 rounded-[2px] bg-card"
+        />
+      ))}
+    </span>
+  );
+}
+
 function Message({ children }) {
-  return <div className="rounded-3xl bg-white p-6 text-center shadow-sm">{children}</div>;
+  return <div className="mt-6 rounded-3xl border border-sand bg-white p-6 text-center">{children}</div>;
 }
 
 export default function ResultsPage() {
   const { quizId } = useParams();
   const navigate = useNavigate();
   const [quiz, setQuiz] = useState(null);
+  const [name, setName] = useState(null); // "Arsenal", for the score bug
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let ignore = false;
-    api(`/quizzes/${quizId}`)
-      .then((data) => {
-        if (!ignore) setQuiz(data);
+    Promise.all([api(`/quizzes/${quizId}`), api("/categories")])
+      .then(([data, categories]) => {
+        if (ignore) return;
+        setQuiz(data);
+        setName(categoryName(categories, data.league_id, data.team_id));
       })
       .catch((err) => {
         if (!ignore) setError(err.message);
@@ -76,7 +102,7 @@ export default function ResultsPage() {
     );
   }
   if (!quiz) {
-    return <div className="mx-auto mt-10 h-48 w-48 animate-pulse rounded-full bg-sand/50" aria-label="Loading results" />;
+    return <div className="-mx-5 -mt-8 h-64 animate-pulse bg-teal-700" aria-label="Loading results" />;
   }
   if (quiz.status !== "finished") {
     return (
@@ -91,57 +117,79 @@ export default function ResultsPage() {
 
   const answered = quiz.questions_answered;
   const correct = quiz.correct_answers;
-  const share = answered === 0 ? 0 : correct / answered;
+  const wrong = answered - correct;
+  const accuracy = answered === 0 ? 0 : Math.round((correct / answered) * 100);
   const playedMs = new Date(quiz.finished_at) - new Date(quiz.started_at);
   const leaderboardLink = quiz.team_id ? `/leaderboard?team_id=${quiz.team_id}` : `/leaderboard?league_id=${quiz.league_id}`;
 
   return (
-    <motion.section variants={page} initial="hidden" animate="shown" className="flex flex-col items-center text-center">
-      <motion.span
-        variants={{ hidden: { scale: 0, rotate: -20 }, shown: { scale: 1, rotate: 0 } }}
-        transition={{ type: "spring", stiffness: 300, damping: 12 }}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-coral-100 text-coral-700"
-      >
-        <Icon name="trophy" className="h-7 w-7" />
-      </motion.span>
+    <motion.section variants={page} initial="hidden" animate="shown">
+      <PitchHeader markings="centre" className="pb-7">
+        <ScoreBug segments={[{ label: name ?? "Quiz" }, { label: "Full time", tone: "coral" }]} />
+        <motion.h1 variants={rise} className="mt-5 font-score text-[38px] leading-none tracking-wide">
+          {verdict(correct, answered)}
+        </motion.h1>
 
-      <motion.h1 variants={rise} className="mt-4 font-serif text-[34px] leading-tight">
-        {headline(correct, answered)}
-      </motion.h1>
-      <motion.p variants={rise} className="mt-1 text-sm text-muted">
-        {answered} {answered === 1 ? "question" : "questions"} in {formatClock(playedMs)}
-      </motion.p>
+        {/* The scoreboard: your right answers against the quiz's "goals", your wrong ones. */}
+        <motion.div
+          variants={{ hidden: { opacity: 0, scale: 0.9 }, shown: { opacity: 1, scale: 1 } }}
+          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+          className="mt-4 rounded-2xl bg-teal-900 px-4 pt-3 pb-3.5 text-center"
+        >
+          <div className="flex justify-around font-label text-[11px] tracking-[0.2em] text-teal-100/70 uppercase">
+            <span>You</span>
+            <span>Quiz</span>
+          </div>
+          <p className="flex items-center justify-center gap-5 font-score text-[72px] leading-[0.95]">
+            <span className="text-coral-500">
+              <CountUp value={correct} from={0} duration={1} />
+            </span>
+            <span className="text-white/25">–</span>
+            <span>
+              <CountUp value={wrong} from={0} duration={1} />
+            </span>
+          </p>
+          <p className="text-xs text-teal-100/70">
+            right – wrong · {formatClock(playedMs)} played
+          </p>
+        </motion.div>
+      </PitchHeader>
 
-      <motion.div variants={rise} className="mt-7">
-        <ScoreRing share={share}>
-          <span className="font-serif text-[52px] leading-none text-teal-700">
-            <CountUp value={quiz.score} from={0} duration={1.2} />
-          </span>
-          <span className="mt-1 text-sm text-muted">{quiz.score === 1 ? "point" : "points"}</span>
-        </ScoreRing>
+      <motion.h2 variants={rise} className="mt-6 font-label text-xs tracking-[0.2em] text-muted uppercase">
+        Match report
+      </motion.h2>
+
+      {/* Possession: the share of answers you got right. */}
+      <motion.div variants={rise} className="mt-3">
+        <div className="flex items-baseline justify-between">
+          <span className="font-score text-2xl tracking-wide">{accuracy}%</span>
+          <span className="font-label text-[11px] tracking-[0.16em] text-muted uppercase">Possession</span>
+          <span className="font-score text-2xl tracking-wide text-coral-500">{100 - accuracy}%</span>
+        </div>
+        <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-coral-400">
+          <motion.div
+            className="h-full bg-teal-700"
+            initial={{ width: "50%" }}
+            animate={{ width: `${accuracy}%` }}
+            transition={{ duration: 1, ease: [0.2, 0.8, 0.2, 1], delay: 0.4 }}
+          />
+        </div>
       </motion.div>
-      <motion.p variants={rise} className="mt-3 text-sm font-medium text-coral-700">
-        {Math.round(share * 100)}% correct
-      </motion.p>
 
-      <dl className="mt-7 grid w-full grid-cols-2 gap-3 text-left">
-        <Stat icon="check" iconClass="bg-teal-50 text-right" label="Correct">
-          {correct}
+      <dl className="mt-4 grid grid-cols-2 gap-2.5">
+        <Stat label="Points">
+          <CountUp value={quiz.score} from={0} duration={1.2} />
         </Stat>
-        <Stat icon="close" iconClass="bg-coral-100 text-wrong" label="Wrong">
-          {answered - correct}
+        <Stat label="Top level">
+          <LevelBars level={quiz.highest_level} tone="light" className="[&>span]:text-base" />
         </Stat>
-        <Stat icon="clock" iconClass="bg-coral-100 text-coral-700" label="Time played">
-          {formatClock(playedMs)}
+        <Stat label="Cards">
+          <Cards count={wrong} />
         </Stat>
-        <Stat icon="arrowUp" iconClass="bg-teal-50 text-teal-700" label="Highest level">
-          <span className="inline-block pt-1.5">
-            <LevelBadge level={quiz.highest_level} />
-          </span>
-        </Stat>
+        <Stat label="Best streak">{quiz.best_streak}</Stat>
       </dl>
 
-      <motion.div variants={rise} className="mt-7 w-full space-y-3">
+      <motion.div variants={rise} className="mt-6 space-y-3">
         <Button onClick={() => navigate("/play")}>Play again</Button>
         {/* Opens the leaderboard for the category just played. */}
         <Button variant="outline" onClick={() => navigate(leaderboardLink)}>

@@ -23,7 +23,7 @@ export default function LoginPage() {
     <AuthForm
       title="Welcome back!"
       subtitle="Ready to test your football knowledge?"
-      submitLabel="Log in"
+      submitLabel="Kick off"
       onSubmit={handleLogin}
       footer={
         <Link to="/register" state={location.state} className="press inline-block p-2 hover:underline">

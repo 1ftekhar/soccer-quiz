@@ -23,11 +23,16 @@ well you're doing (three right in a row and they get harder; one wrong and they 
   fact-checked against Wikipedia
 - **Adaptive difficulty** across easy, medium and hard, with points to match
 - **Timed quizzes:** 90 seconds to answer as many as you can; a right answer adds a second,
-  a wrong one takes a second away. Instant feedback, then a results screen
-- A leaderboard of each player's best score per category, with a top-3 podium and **your own
-  position pinned** even when you're outside the top 20
-- **Animated everywhere:** every tap gives feedback, pages slide in, numbers count up, and the
-  results ring fills. All of it switches off for players who turn on "Reduce motion"
+  a wrong one takes a second away. A right answer scores a **GOAL!**, a wrong one gets a
+  **yellow card**, and the next question follows automatically
+- A **full-time** results screen: a scoreboard (right answers against wrong ones) and a
+  match report with possession, points, top level, cards and best streak
+- A leaderboard of each player's best score per category: the **top 3 as shirts** on the
+  pitch, filters by league and club, and **your own position pinned** even when you're
+  outside the top 20
+- **A matchday look:** every screen has a striped pitch header with a TV-style score bug
+- **Animated everywhere:** every tap gives feedback, pages slide in and numbers count up.
+  All of it switches off for players who turn on "Reduce motion"
 - Built mobile-first, with a bottom tab bar within thumb reach
 - Every answer is logged, so question difficulty can be recalibrated automatically later
 
@@ -36,20 +41,20 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 <p align="center">
   <img src="docs/screenshots/01-login.png" width="180" alt="Log-in screen with the Extra Time logo">
   <img src="docs/screenshots/02-play.png" width="180" alt="Picking a team to play">
-  <img src="docs/screenshots/03-quiz.png" width="180" alt="A question answered correctly: +1 point and +1 second">
-  <img src="docs/screenshots/04-results.png" width="180" alt="Results: score ring, accuracy and stats">
-  <img src="docs/screenshots/05-leaderboard.png" width="180" alt="Leaderboard with a podium and your own position pinned">
+  <img src="docs/screenshots/03-quiz.png" width="180" alt="A question answered correctly: GOAL! in the answer and +1s in the score bug">
+  <img src="docs/screenshots/04-results.png" width="180" alt="Full time: a 6–1 scoreboard and the match report">
+  <img src="docs/screenshots/05-leaderboard.png" width="180" alt="Leaderboard: the top 3 as shirts, league tabs, club tags and your own row">
 </p>
 
 ## Tech stack
 
 | Part      | Technology                                       |
 |-----------|--------------------------------------------------|
-| Frontend  | React 19 (Vite), React Router, Tailwind CSS 4, Motion (animations), self-hosted Inter + Newsreader fonts |
+| Frontend  | React 19 (Vite), React Router, Tailwind CSS 4, Motion (animations), self-hosted fonts (Bebas Neue, Oswald, Newsreader, Inter) |
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 212 tests against a real PostgreSQL test database |
+| Tests     | pytest: 219 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -198,9 +203,15 @@ Tests check every file: four distinct options, the answer among them, unique tex
 leagues, and a mix of difficulties for each club.
 
 ### Design and animation
-- **The look:** deep teal and terracotta on cream, with a serif typeface (Newsreader) for
-  headings and questions and Inter for everything else. The colours are defined once, as
-  Tailwind theme variables in [`index.css`](frontend/src/index.css).
+- **The look, "matchday":** deep teal and terracotta on cream. Every screen starts with a
+  striped pitch header ([`PitchHeader`](frontend/src/components/PitchHeader.jsx): one CSS
+  gradient for the mown stripes, a small SVG for the pitch lines) carrying a TV-style score
+  bug ([`ScoreBug`](frontend/src/components/ScoreBug.jsx): angled segments cut with CSS
+  `clip-path`). The fonts each have one job: **Bebas Neue** for scoreboard numbers and
+  headings, **Oswald** for labels and buttons, **Newsreader** for the questions, and
+  **Inter** for everything else. The colours are defined once, as Tailwind theme variables in
+  [`index.css`](frontend/src/index.css). Clubs and leagues are shown as small two-colour
+  code tags (ARS, ENG…) in colours chosen for this app: no real crests or league logos.
 - **Reusable pieces** live in [`components/ui.jsx`](frontend/src/components/ui.jsx): the
   pill-shaped `Button` (with a springy press and a ripple), `TextField` (with a show-password
   eye), `SegmentedToggle` (a highlight that slides) and `BottomSheet`.
@@ -249,7 +260,9 @@ a tie, whoever reached the score first ranks higher. A second `row_number()` ove
 scores gives each player a **rank**, and both `/leaderboard` and `/leaderboard/me` read from
 that same query, so the list and "your position" can never disagree.
 
-In the frontend the category filter is stored in the URL (`/leaderboard?team_id=2`), so
+In the frontend the top three stand on the pitch as shirts with their place on the back, and
+the filter is a tab per league (ALL, ENG, ESP…) plus that league's clubs as code tags. The
+choice is stored in the URL (`/leaderboard?team_id=2`), so
 filtered views can be shared, bookmarked and reached with the Back button. Your own row is
 pinned to the bottom of the screen, and hides itself (using an `IntersectionObserver`) when
 your real row is already visible.
@@ -268,7 +281,7 @@ your real row is already visible.
 | POST | `/quizzes` 🔒 | `{"league_id", "team_id"?}` → a new quiz plus its first question |
 | GET | `/quizzes/{id}/question` 🔒 | The current question (for a page refresh) |
 | POST | `/quizzes/{id}/answer` 🔒 | `{"question_id", "chosen_option": "A"–"D"}` → result, new state, next question |
-| GET | `/quizzes/{id}` 🔒 | The quiz's state and results, including the number correct |
+| GET | `/quizzes/{id}` 🔒 | The quiz's state and results, including the number correct and the best streak |
 | GET | `/leaderboard` | `?limit=` (1–100, default 10), `?league_id=` (whole-league quizzes), `?team_id=` |
 | GET | `/leaderboard/me` 🔒 | Your own rank and best score (same filters), even outside the top 10; `null` if you haven't played that category |
 
@@ -302,7 +315,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-212 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+219 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast
@@ -400,6 +413,8 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
 | **CSS for small effects, Motion for the rest** | CSS is free and instant for presses and shakes; Motion handles exit animations and shared-element moves that CSS can't | One more dependency for the browser to download |
 | **Respect "Reduce motion"** | Animation can cause discomfort for some people; the setting is an accessibility need, not a preference | Every animation has to be checked twice, with the setting on and off |
 | **View and filter state in the URL** | Back, refresh and shared links all show the same view | The URL and the screen must be kept in step (small helper functions do it) |
+| **Feedback inside the answer, not over the screen** | GOAL! sits in the answer you picked and the score bug flashes +1s, so your eyes stay on the question and the next one follows automatically | Less room for a big celebration; the right answer after a miss is shown only briefly before moving on |
+| **Best streak worked out from the answers, not stored** | The answers table already records every right and wrong answer in order; a pure function (`longest_streak`) counts the run, with no new column or migration | Loads a quiz's answers to count them (at most a few dozen, so cheap) |
 | **Self-hosted fonts** | No request to a third-party font service, so no tracking and no extra connection | The font files are part of the app's own download |
 | **Questions as code, verified before merging** | Content is reviewed like code, versioned in git and loaded the same way everywhere | Adding questions needs a commit and a deploy (an admin page would remove that) |
 
@@ -468,10 +483,11 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
         ├── AuthContext.jsx   # who is logged in, shared with every page
         ├── index.css         # Tailwind theme (colours, fonts) and CSS animations
         ├── useCountdown.js   # the ticking clock shown during a quiz
+        ├── categories.js     # finds a category's name in the /categories list
         ├── components/       # ui.jsx (Button, TextField, toggle, sheet), TabBar, Logo,
-        │                     #   AuthForm, ProtectedRoute, QuizStatus, QuestionCard,
-        │                     #   AnswerFeedback, ScoreRing, CountUp, LevelBadge,
-        │                     #   ClubBadge, Avatar
+        │                     #   AuthForm, ProtectedRoute, PitchHeader, ScoreBug,
+        │                     #   CodeTag, Shirt, LevelBars, QuizStatus, QuestionCard,
+        │                     #   CountUp, Avatar
         └── pages/            # Home, Login, Register, Play, Quiz, Results,
                               #   Leaderboard, NotFound
 ```
