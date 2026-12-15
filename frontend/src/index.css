@@ -35,16 +35,6 @@
   /* Right and wrong answers. */
   --color-right: #2f8f5b;
   --color-wrong: #b35f4c;
-
-  /* TEMPORARY, during the redesign: the old green "pitch" colours, pointed at
-     the new teal, so pages not redesigned yet still look at home. Delete these
-     once no file uses a pitch-* class. */
-  --color-pitch-50: var(--color-cream);
-  --color-pitch-100: var(--color-teal-100);
-  --color-pitch-600: var(--color-teal-600);
-  --color-pitch-700: var(--color-teal-700);
-  --color-pitch-800: var(--color-teal-800);
-  --color-pitch-900: var(--color-teal-900);
 }
 
 /* The whole app: cream background, dark ink text, Inter. */
@@ -74,6 +64,14 @@ body {
   transform: scale(0);
   animation: ripple 600ms ease-out forwards;
   pointer-events: none;
+}
+
+/* A row that scrolls sideways (the leaderboard's category chips) without a visible scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* A wrong answer shakes. */

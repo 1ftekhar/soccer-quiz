@@ -11,7 +11,7 @@ export default function ProtectedRoute({ children }) {
 
   if (checking) {
     // Still asking the server about a saved token: don't redirect yet.
-    return <p className="text-slate-500">Loading…</p>;
+    return <p className="text-sm text-muted">Loading…</p>;
   }
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
