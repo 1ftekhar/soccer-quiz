@@ -3,12 +3,12 @@
 Batch 2 (web fact-checked): league-wide and club questions; Real Madrid has 100.
 """
 
-LEAGUE = {"name": "La Liga", "country": "Spain", "position": 2}
+LEAGUE = {"name": "La Liga", "country": "Spain", "position": 2, "short_name": "ESP", "colour": "#AA151B", "secondary_colour": "#F1BF00"}
 
 TEAMS = [
-    {"name": "Atlético Madrid", "short_name": "ATM", "colour": "#CB3524"},
-    {"name": "Barcelona", "short_name": "BAR", "colour": "#A50044"},
-    {"name": "Real Madrid", "short_name": "RMA", "colour": "#00529F"},
+    {"name": "Atlético Madrid", "short_name": "ATM", "colour": "#CB3524", "secondary_colour": "#FFFFFF"},
+    {"name": "Barcelona", "short_name": "BAR", "colour": "#A50044", "secondary_colour": "#004D98"},
+    {"name": "Real Madrid", "short_name": "RMA", "colour": "#00529F", "secondary_colour": "#FEBE10"},
 ]
 
 QUESTIONS = [

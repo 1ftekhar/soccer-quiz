@@ -3,11 +3,11 @@
 Questions are web fact-checked against Wikipedia before they're added.
 """
 
-LEAGUE = {"name": "Bundesliga", "country": "Germany", "position": 3}
+LEAGUE = {"name": "Bundesliga", "country": "Germany", "position": 3, "short_name": "GER", "colour": "#000000", "secondary_colour": "#DD0000"}
 
 TEAMS = [
-    {"name": "Bayern Munich", "short_name": "BAY", "colour": "#DC052D"},
-    {"name": "Borussia Dortmund", "short_name": "BVB", "colour": "#FDE100"},
+    {"name": "Bayern Munich", "short_name": "BAY", "colour": "#DC052D", "secondary_colour": "#FFFFFF"},
+    {"name": "Borussia Dortmund", "short_name": "BVB", "colour": "#FDE100", "secondary_colour": "#000000"},
 ]
 
 QUESTIONS = [

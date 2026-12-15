@@ -46,6 +46,7 @@ class TeamOut(BaseModel):
     name: str
     short_name: str | None  # for the badge, e.g. "ARS"
     colour: str | None  # the badge colour, e.g. "#EF0107"
+    secondary_colour: str | None  # its trim colour
     question_count: int
     playable: bool  # enough questions for a quiz? If not, show it as "coming soon"
 
@@ -54,6 +55,9 @@ class LeagueOut(BaseModel):
     id: int
     name: str
     country: str | None
+    short_name: str | None  # its tag on screen, e.g. "ENG"
+    colour: str | None
+    secondary_colour: str | None
     question_count: int  # a league quiz uses all its questions, its clubs' included
     playable: bool
     teams: list[TeamOut]

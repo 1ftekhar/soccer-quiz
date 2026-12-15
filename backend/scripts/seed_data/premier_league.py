@@ -1,15 +1,15 @@
 """The Premier League: its clubs and questions. (Rules for questions: see __init__.py.)"""
 
-LEAGUE = {"name": "Premier League", "country": "England", "position": 1}
+LEAGUE = {"name": "Premier League", "country": "England", "position": 1, "short_name": "ENG", "colour": "#FFFFFF", "secondary_colour": "#CE1124"}
 
 TEAMS = [
-    {"name": "Arsenal", "short_name": "ARS", "colour": "#EF0107"},
-    {"name": "Brighton & Hove Albion", "short_name": "BHA", "colour": "#0057B8"},
-    {"name": "Chelsea", "short_name": "CHE", "colour": "#034694"},
-    {"name": "Liverpool", "short_name": "LIV", "colour": "#C8102E"},
-    {"name": "Manchester City", "short_name": "MCI", "colour": "#6CABDD"},
-    {"name": "Manchester United", "short_name": "MUN", "colour": "#DA291C"},
-    {"name": "Tottenham Hotspur", "short_name": "TOT", "colour": "#132257"},
+    {"name": "Arsenal", "short_name": "ARS", "colour": "#EF0107", "secondary_colour": "#FFFFFF"},
+    {"name": "Brighton & Hove Albion", "short_name": "BHA", "colour": "#0057B8", "secondary_colour": "#FFFFFF"},
+    {"name": "Chelsea", "short_name": "CHE", "colour": "#034694", "secondary_colour": "#FFFFFF"},
+    {"name": "Liverpool", "short_name": "LIV", "colour": "#C8102E", "secondary_colour": "#F6EB61"},
+    {"name": "Manchester City", "short_name": "MCI", "colour": "#6CABDD", "secondary_colour": "#1C2C5B"},
+    {"name": "Manchester United", "short_name": "MUN", "colour": "#DA291C", "secondary_colour": "#FBE122"},
+    {"name": "Tottenham Hotspur", "short_name": "TOT", "colour": "#132257", "secondary_colour": "#FFFFFF"},
 ]
 
 QUESTIONS = [

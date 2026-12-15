@@ -1,8 +1,10 @@
 """The quiz content, as plain Python data: one file per league.
 
 Each league file has:
-- LEAGUE:    {"name", "country", "position"}  (position: its place in lists, 1 = first)
-- TEAMS:     [{"name", "short_name", "colour"}, ...]  (the club badge on screen)
+- LEAGUE:    {"name", "country", "position", "short_name", "colour", "secondary_colour"}
+             (position: its place in lists, 1 = first; the code and colours are its
+             tag on screen: we use the country's code and flag colours, not league branding)
+- TEAMS:     [{"name", "short_name", "colour", "secondary_colour"}, ...]  (the club tag on screen)
 - QUESTIONS: [{"team", "difficulty", "text", "options", "answer"}, ...]
              "team" is one of TEAMS' names, or None for a league-wide question.
 

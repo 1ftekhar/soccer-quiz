@@ -1,12 +1,14 @@
-// The home screen once you're logged in: pick Leagues or Teams, then a
-// category. Picking one starts a quiz.
+// The home screen once you're logged in: a pitch header, then Leagues (a
+// list) or Teams (a grid of tiles). Picking one starts a quiz.
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
-import ClubBadge from "../components/ClubBadge.jsx";
+import CodeTag from "../components/CodeTag.jsx";
+import PitchHeader from "../components/PitchHeader.jsx";
+import ScoreBug from "../components/ScoreBug.jsx";
 import { BottomSheet, Button, Icon, SegmentedToggle } from "../components/ui.jsx";
 
 const VIEWS = [
@@ -21,92 +23,101 @@ const RULES = [
   ["info", "Easy is worth 1 point, medium 2 and hard 3. Your best score goes on the leaderboard."],
 ];
 
-// The cards appear one after another (staggerChildren), rising into place.
+// The rows and tiles appear one after another (staggerChildren), rising into place.
 const list = { hidden: {}, shown: { transition: { staggerChildren: 0.05 } } };
 const item = {
   hidden: { opacity: 0, y: 12 },
   shown: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } },
 };
 
-// A tappable card. It bounces when pressed (whileTap with a springy
-// transition), and the one being started gets a coral outline.
-function CategoryCard({ onClick, playable, busy, starting, className = "", children }) {
-  return (
-    <motion.button
-      type="button"
-      variants={item}
-      whileTap={playable && !busy ? { scale: 0.95 } : undefined}
-      transition={{ type: "spring", stiffness: 500, damping: 18 }}
-      onClick={onClick}
-      disabled={!playable || busy}
-      className={`w-full rounded-3xl border-2 bg-white text-left shadow-[0_2px_12px_rgb(29_77_82/0.06)] transition-colors ${
-        starting ? "border-coral-500" : "border-transparent enabled:hover:border-teal-100"
-      } ${playable ? "" : "opacity-55"} ${className}`}
-    >
-      {children}
-    </motion.button>
-  );
+// What a tapped row or tile does: a springy squeeze (whileTap). The one
+// starting a quiz is highlighted; categories without enough questions are faded.
+function tapProps(playable, busy) {
+  return {
+    whileTap: playable && !busy ? { scale: 0.96 } : undefined,
+    transition: { type: "spring", stiffness: 500, damping: 18 },
+    disabled: !playable || busy,
+  };
 }
 
-function SoonPill() {
-  return <span className="rounded-full bg-sand/60 px-2.5 py-1 text-[11px] font-medium text-muted">Soon</span>;
+function Soon() {
+  return <span className="font-label text-[11px] tracking-[0.12em] text-muted uppercase">Soon</span>;
 }
 
+// Leagues: one white "team sheet" card, a row per league.
 function LeagueList({ leagues, busy, startingKey, onStart }) {
   return (
-    <motion.ul variants={list} initial="hidden" animate="shown" exit={{ opacity: 0, y: -8 }} className="space-y-3">
-      {leagues.map((league) => (
-        <li key={league.id}>
-          <CategoryCard
-            playable={league.playable}
-            busy={busy}
-            starting={startingKey === `league-${league.id}`}
-            onClick={() => onStart(`league-${league.id}`, league.id)}
-            className="flex items-center gap-4 p-4"
-          >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white">
-              <Icon name="trophy" className="h-6 w-6" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-serif text-xl leading-tight">{league.name}</span>
-              <span className="mt-0.5 block text-[13px] text-muted">
-                {league.country} · {league.playable ? `${league.question_count} questions` : "coming soon"}
+    <motion.ul
+      variants={list}
+      initial="hidden"
+      animate="shown"
+      exit={{ opacity: 0, y: -8 }}
+      className="divide-y divide-sand/70 overflow-hidden rounded-3xl border border-sand bg-white"
+    >
+      {leagues.map((league) => {
+        const key = `league-${league.id}`;
+        return (
+          <motion.li key={league.id} variants={item}>
+            <motion.button
+              type="button"
+              {...tapProps(league.playable, busy)}
+              onClick={() => onStart(key, league.id)}
+              className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${
+                startingKey === key ? "bg-coral-100" : "enabled:hover:bg-teal-50/60"
+              } ${league.playable ? "" : "opacity-50"}`}
+            >
+              <CodeTag code={league.short_name} colour={league.colour} trim={league.secondary_colour} />
+              <span className="min-w-0 flex-1 font-label text-[15px] font-medium tracking-wide uppercase">
+                {league.name}
               </span>
-            </span>
-            {league.playable ? <Icon name="chevron" className="h-5 w-5 text-muted" /> : <SoonPill />}
-          </CategoryCard>
-        </li>
-      ))}
+              {league.playable ? (
+                <span className="flex items-center gap-0.5 font-score text-base tracking-wider text-coral-500">
+                  Play <Icon name="chevron" className="h-4 w-4 text-muted" />
+                </span>
+              ) : (
+                <Soon />
+              )}
+            </motion.button>
+          </motion.li>
+        );
+      })}
     </motion.ul>
   );
 }
 
-function TeamList({ leagues, busy, startingKey, onStart }) {
+// Teams: grouped under each league, two white tiles to a row.
+function TeamGrid({ leagues, busy, startingKey, onStart }) {
   return (
-    <motion.div variants={list} initial="hidden" animate="shown" exit={{ opacity: 0, y: -8 }} className="space-y-6">
+    <motion.div variants={list} initial="hidden" animate="shown" exit={{ opacity: 0, y: -8 }} className="space-y-5">
       {leagues.map((league) => (
         <section key={league.id}>
-          <motion.h2 variants={item} className="mb-2.5 px-1 text-xs font-semibold tracking-wider text-muted uppercase">
+          <motion.h2 variants={item} className="mb-2 px-1 font-label text-xs tracking-[0.18em] text-muted uppercase">
             {league.name}
           </motion.h2>
-          <ul className="grid grid-cols-2 gap-3">
-            {league.teams.map((team) => (
-              <li key={team.id}>
-                <CategoryCard
-                  playable={team.playable}
-                  busy={busy}
-                  starting={startingKey === `team-${team.id}`}
-                  onClick={() => onStart(`team-${team.id}`, league.id, team.id)}
-                  className="flex h-full flex-col items-start gap-2.5 p-3.5"
-                >
-                  <span className="flex w-full items-start justify-between">
-                    <ClubBadge team={team} size={40} />
-                    {!team.playable && <SoonPill />}
-                  </span>
-                  <span className="text-sm leading-snug font-medium">{team.name}</span>
-                </CategoryCard>
-              </li>
-            ))}
+          <ul className="grid grid-cols-2 gap-2.5">
+            {league.teams.map((team) => {
+              const key = `team-${team.id}`;
+              return (
+                <motion.li key={team.id} variants={item}>
+                  <motion.button
+                    type="button"
+                    {...tapProps(team.playable, busy)}
+                    onClick={() => onStart(key, league.id, team.id)}
+                    className={`flex h-full min-h-16 w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left transition-colors ${
+                      startingKey === key ? "border-coral-500" : "border-sand enabled:hover:border-teal-100"
+                    } ${team.playable ? "" : "opacity-50"}`}
+                  >
+                    <CodeTag code={team.short_name} colour={team.colour} trim={team.secondary_colour} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-label text-[13px] leading-tight font-medium tracking-wide uppercase">
+                        {team.name}
+                      </span>
+                      {!team.playable && <Soon />}
+                    </span>
+                  </motion.button>
+                </motion.li>
+              );
+            })}
           </ul>
         </section>
       ))}
@@ -119,7 +130,7 @@ function LoadingCards() {
   return (
     <div className="space-y-3" aria-label="Loading categories">
       {[0, 1, 2].map((n) => (
-        <div key={n} className="h-20 animate-pulse rounded-3xl bg-sand/50" />
+        <div key={n} className="h-14 animate-pulse rounded-2xl bg-sand/50" />
       ))}
     </div>
   );
@@ -176,26 +187,33 @@ export default function PlayPage() {
 
   return (
     <section>
-      <motion.header initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <p className="text-sm text-muted">Hi {user.username} 👋</p>
-        <h1 className="mt-1 font-serif text-[32px] leading-tight">What's your game today?</h1>
-      </motion.header>
-
-      {/* The rules, in short. Tapping opens the full version in a bottom sheet. */}
-      <motion.button
-        type="button"
-        onClick={() => setRulesOpen(true)}
-        whileTap={{ scale: 0.97 }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1, transition: { delay: 0.1 } }}
-        className="mt-5 flex w-full items-center gap-2 rounded-full bg-coral-100 py-2 pr-3 pl-4 text-left text-[13px] font-medium text-coral-700"
-      >
-        <Icon name="clock" className="h-4 w-4 shrink-0" />
-        <span className="flex-1">90s clock · +1s right · −1s wrong</span>
-        <span className="flex items-center gap-1 text-xs">
-          Rules <Icon name="chevron" className="h-3.5 w-3.5" />
-        </span>
-      </motion.button>
+      <PitchHeader markings={view === "teams" ? "box" : "centre"}>
+        <div className="flex items-center justify-between gap-3">
+          <ScoreBug segments={[{ label: `Hi ${user.username}` }, { label: "90s · ±1s", tone: "coral" }]} />
+          {/* The rules, opened in a bottom sheet. */}
+          <motion.button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            whileTap={{ scale: 0.92 }}
+            className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 font-label text-xs tracking-wider uppercase"
+          >
+            <Icon name="info" className="h-3.5 w-3.5" /> Rules
+          </motion.button>
+        </div>
+        {/* The heading changes with the toggle; the new one slides in. */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.h1
+            key={view}
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.25 }}
+            className="mt-7 font-score text-[44px] leading-[0.95] tracking-wide"
+          >
+            {view === "teams" ? "Pick your club" : "Pick your league"}
+          </motion.h1>
+        </AnimatePresence>
+      </PitchHeader>
 
       <div className="mt-5">
         <SegmentedToggle id="play-view" options={VIEWS} value={view} onChange={changeView} />
@@ -212,7 +230,7 @@ export default function PlayPage() {
         {/* mode="wait": the old list animates out before the new one comes in. */}
         <AnimatePresence mode="wait" initial={false}>
           {leagues &&
-            (view === "leagues" ? <LeagueList key="leagues" {...lists} /> : <TeamList key="teams" {...lists} />)}
+            (view === "leagues" ? <LeagueList key="leagues" {...lists} /> : <TeamGrid key="teams" {...lists} />)}
         </AnimatePresence>
       </div>
 

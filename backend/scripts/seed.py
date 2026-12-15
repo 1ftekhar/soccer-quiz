@@ -42,6 +42,9 @@ def upsert_league(db: Session, details: dict) -> League:
         db.add(league)
     league.country = details["country"]
     league.position = details["position"]
+    league.short_name = details["short_name"]
+    league.colour = details["colour"]
+    league.secondary_colour = details["secondary_colour"]
     db.flush()  # sends the INSERT/UPDATE now, so league.id is available
     return league
 
@@ -54,6 +57,7 @@ def upsert_team(db: Session, league: League, details: dict) -> Team:
         db.add(team)
     team.short_name = details["short_name"]
     team.colour = details["colour"]
+    team.secondary_colour = details["secondary_colour"]
     db.flush()
     return team
 

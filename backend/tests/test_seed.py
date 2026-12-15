@@ -40,6 +40,13 @@ def test_the_five_leagues_in_order():
         "Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1",
     ]
     assert [data.LEAGUE["position"] for data in LEAGUES] == [1, 2, 3, 4, 5]
+    # Each league's on-screen tag: a unique 3-letter code and two different colours.
+    codes = [data.LEAGUE["short_name"] for data in LEAGUES]
+    assert codes == ["ENG", "ESP", "GER", "ITA", "FRA"]
+    for data in LEAGUES:
+        assert re.fullmatch(r"#[0-9A-F]{6}", data.LEAGUE["colour"])
+        assert re.fullmatch(r"#[0-9A-F]{6}", data.LEAGUE["secondary_colour"])
+        assert data.LEAGUE["colour"] != data.LEAGUE["secondary_colour"]
 
 
 def test_the_eighteen_clubs():
@@ -52,6 +59,8 @@ def test_the_eighteen_clubs():
 def test_every_club_has_a_badge(team):
     assert re.fullmatch(r"[A-Z]{2,4}", team["short_name"])
     assert re.fullmatch(r"#[0-9A-F]{6}", team["colour"])
+    assert re.fullmatch(r"#[0-9A-F]{6}", team["secondary_colour"])
+    assert team["secondary_colour"] != team["colour"]
 
 
 @pytest.mark.parametrize("data", LEAGUES, ids=league_id)
@@ -114,8 +123,10 @@ def test_seed_stores_league_and_club_details(db):
 
     la_liga = db.scalar(select(League).where(League.name == "La Liga"))
     assert (la_liga.country, la_liga.position) == ("Spain", 2)
+    assert (la_liga.short_name, la_liga.colour, la_liga.secondary_colour) == ("ESP", "#AA151B", "#F1BF00")
     psg = db.scalar(select(Team).where(Team.name == "Paris Saint-Germain"))
     assert (psg.short_name, psg.colour, psg.league.name) == ("PSG", "#004170", "Ligue 1")
+    assert psg.secondary_colour == "#DA291C"
 
 
 def test_seed_updates_details_that_changed(db):
@@ -131,7 +142,7 @@ def test_seed_updates_details_that_changed(db):
 
 def test_a_bad_question_stops_the_seed_before_anything_is_written(db):
     broken = SimpleNamespace(
-        LEAGUE={"name": "Broken League", "country": "Nowhere", "position": 9},
+        LEAGUE={"name": "Broken League", "country": "Nowhere", "position": 9, "short_name": "BRK", "colour": "#111111", "secondary_colour": "#222222"},
         TEAMS=[],
         QUESTIONS=[{"team": None, "difficulty": "impossible", "text": "?", "options": ["a", "b", "c", "d"], "answer": "a"}],
     )

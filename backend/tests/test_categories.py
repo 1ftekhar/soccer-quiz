@@ -59,8 +59,13 @@ def test_categories_response_shape(client, db):
 
     league = client.get("/categories").json()[0]
 
-    assert set(league) == {"id", "name", "country", "question_count", "playable", "teams"}
-    assert set(league["teams"][0]) == {"id", "name", "short_name", "colour", "question_count", "playable"}
+    assert set(league) == {
+        "id", "name", "country", "short_name", "colour", "secondary_colour",
+        "question_count", "playable", "teams",
+    }
+    assert set(league["teams"][0]) == {
+        "id", "name", "short_name", "colour", "secondary_colour", "question_count", "playable",
+    }
     assert league["country"] == "England"
     assert by_name(league["teams"])["Arsenal"]["short_name"] == "ARS"
 

@@ -1,16 +1,22 @@
 /* Tailwind v4: one import brings in all the utility classes (bg-*, text-*, p-*, ...). */
 @import "tailwindcss";
 
-/* The two fonts, served from our own site (no request to Google Fonts):
-   Newsreader, a serif, for headings and questions; Inter for everything else. */
+/* The fonts, served from our own site (no request to Google Fonts):
+   Newsreader, a serif, for questions; Inter for everything else; and two
+   "matchday" fonts: Bebas Neue for scoreboard numbers and big headings,
+   Oswald for labels. All four are free under the Open Font License. */
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/newsreader";
+@import "@fontsource/bebas-neue";
+@import "@fontsource-variable/oswald";
 
 /* The Extra Time theme. Each colour becomes classes like bg-teal-700 or
    text-coral-500; each font becomes font-serif / font-sans. */
 @theme {
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-score: "Bebas Neue", "Oswald Variable", Impact, sans-serif; /* font-score */
+  --font-label: "Oswald Variable", "Arial Narrow", sans-serif; /* font-label */
 
   /* Deep teal: headers, main buttons, selected answers. */
   --color-teal-50: #e6f0ef;
@@ -18,6 +24,7 @@
   --color-teal-600: #2c6a70;
   --color-teal-700: #1d4d52;
   --color-teal-800: #163b3f;
+  --color-pitch-stripe: #225a60; /* the lighter mown stripes on the pitch */
   --color-teal-900: #102c2f;
 
   /* Terracotta coral: the clock, highlights, the results ring. */

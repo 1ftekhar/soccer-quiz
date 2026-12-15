@@ -3,11 +3,11 @@
 Questions are web fact-checked against Wikipedia before they're added.
 """
 
-LEAGUE = {"name": "Ligue 1", "country": "France", "position": 5}
+LEAGUE = {"name": "Ligue 1", "country": "France", "position": 5, "short_name": "FRA", "colour": "#0055A4", "secondary_colour": "#EF4135"}
 
 TEAMS = [
-    {"name": "Marseille", "short_name": "OM", "colour": "#2FAEE0"},
-    {"name": "Paris Saint-Germain", "short_name": "PSG", "colour": "#004170"},
+    {"name": "Marseille", "short_name": "OM", "colour": "#2FAEE0", "secondary_colour": "#FFFFFF"},
+    {"name": "Paris Saint-Germain", "short_name": "PSG", "colour": "#004170", "secondary_colour": "#DA291C"},
 ]
 
 QUESTIONS = [

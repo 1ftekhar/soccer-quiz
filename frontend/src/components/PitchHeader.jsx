@@ -1,0 +1,52 @@
+// The top of a "matchday" screen: a teal pitch with mown stripes and faint
+// white pitch lines, full width. Whatever you put inside sits on the pitch.
+//
+// Everything is CSS and one small SVG: no image files to download.
+
+// Which pitch lines to draw. Each screen picks one, so they don't all look alike.
+const MARKINGS = {
+  // The centre circle and halfway line, cut off by the bottom edge.
+  centre: (
+    <>
+      <line x1="0" y1="200" x2="400" y2="200" />
+      <circle cx="200" cy="200" r="70" />
+    </>
+  ),
+  // A penalty box and the arc in front of it, along the top edge.
+  box: (
+    <>
+      <rect x="110" y="-2" width="180" height="62" />
+      <rect x="160" y="-2" width="80" height="22" />
+      <path d="M165 60 A45 45 0 0 0 235 60" />
+    </>
+  ),
+};
+
+export default function PitchHeader({ markings = "centre", className = "", children }) {
+  return (
+    <header
+      // -mx-5 -mt-8: stretch past the page's padding, to the screen's edges.
+      className={`relative -mx-5 -mt-8 overflow-hidden bg-teal-700 px-5 pt-4 pb-6 text-white ${className}`}
+      style={{
+        // The mown stripes: bands of two greens, 48px wide, repeating.
+        backgroundImage:
+          "repeating-linear-gradient(90deg, var(--color-pitch-stripe) 0 48px, transparent 48px 96px)",
+      }}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 400 200"
+        // slice: fill the header and crop, so the circle stays round on any width.
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        fill="none"
+        stroke="white"
+        strokeOpacity="0.28"
+        strokeWidth="2"
+      >
+        {MARKINGS[markings]}
+      </svg>
+      <div className="relative">{children}</div>
+    </header>
+  );
+}

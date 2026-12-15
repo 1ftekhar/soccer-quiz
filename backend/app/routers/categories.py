@@ -44,6 +44,9 @@ def list_categories(db: DbSession) -> list[LeagueOut]:
             id=league.id,
             name=league.name,
             country=league.country,
+            short_name=league.short_name,
+            colour=league.colour,
+            secondary_colour=league.secondary_colour,
             question_count=per_league.get(league.id, 0),
             playable=per_league.get(league.id, 0) >= MIN_QUESTIONS_TO_PLAY,
             teams=[
@@ -52,6 +55,7 @@ def list_categories(db: DbSession) -> list[LeagueOut]:
                     name=team.name,
                     short_name=team.short_name,
                     colour=team.colour,
+                    secondary_colour=team.secondary_colour,
                     question_count=per_team.get(team.id, 0),
                     playable=per_team.get(team.id, 0) >= MIN_QUESTIONS_TO_PLAY,
                 )

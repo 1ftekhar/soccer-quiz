@@ -3,13 +3,13 @@
 Questions are web fact-checked against Wikipedia before they're added.
 """
 
-LEAGUE = {"name": "Serie A", "country": "Italy", "position": 4}
+LEAGUE = {"name": "Serie A", "country": "Italy", "position": 4, "short_name": "ITA", "colour": "#008C45", "secondary_colour": "#CD212A"}
 
 TEAMS = [
-    {"name": "AC Milan", "short_name": "MIL", "colour": "#FB090B"},
-    {"name": "Inter Milan", "short_name": "INT", "colour": "#0068A8"},
-    {"name": "Juventus", "short_name": "JUV", "colour": "#000000"},
-    {"name": "Napoli", "short_name": "NAP", "colour": "#12A0D7"},
+    {"name": "AC Milan", "short_name": "MIL", "colour": "#FB090B", "secondary_colour": "#000000"},
+    {"name": "Inter Milan", "short_name": "INT", "colour": "#0068A8", "secondary_colour": "#000000"},
+    {"name": "Juventus", "short_name": "JUV", "colour": "#000000", "secondary_colour": "#FFFFFF"},
+    {"name": "Napoli", "short_name": "NAP", "colour": "#12A0D7", "secondary_colour": "#FFFFFF"},
 ]
 
 QUESTIONS = [

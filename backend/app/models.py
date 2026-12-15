@@ -78,6 +78,10 @@ class League(Base):
     # Where the league appears in lists (1 = first), so the order is chosen,
     # not alphabetical. Filled in by the seed script.
     position: Mapped[int] = mapped_column(server_default="0")
+    # Its tag on screen: a code like "ENG" and two colours (we use flag colours).
+    short_name: Mapped[str | None] = mapped_column(String(4))
+    colour: Mapped[str | None] = mapped_column(String(7))
+    secondary_colour: Mapped[str | None] = mapped_column(String(7))
 
     # Python-only shortcut: league.teams gives a list of Team objects,
     # sorted by name. (Relationships don't change the database, so they
@@ -97,6 +101,7 @@ class Team(Base):
     # colour. Stored here, so a new club needs no frontend change.
     short_name: Mapped[str | None] = mapped_column(String(4))
     colour: Mapped[str | None] = mapped_column(String(7))  # "#EF0107"
+    secondary_colour: Mapped[str | None] = mapped_column(String(7))  # the trim, e.g. "#FFFFFF"
 
     league: Mapped[League] = relationship(back_populates="teams")
 
