@@ -3,7 +3,9 @@
 from sqlalchemy import event
 
 from app.models import League, Question, Team
+from app.quiz_engine import MIN_QUESTIONS_TO_PLAY
 from scripts.seed import seed
+from scripts.seed_data import LEAGUES
 
 
 def by_name(items):
@@ -63,18 +65,20 @@ def test_categories_response_shape(client, db):
     assert by_name(league["teams"])["Arsenal"]["short_name"] == "ARS"
 
 
-def test_seeded_categories_are_playable_only_with_enough_questions(client, db):
+def test_seeded_counts_match_the_league_files(client, db):
+    # Compared with the data files, so adding a batch of questions needs no test change.
     seed(db)
 
     leagues = by_name(client.get("/categories").json())
 
-    premier = leagues["Premier League"]
-    assert premier["question_count"] == 50  # a league quiz uses its clubs' questions too
-    assert premier["playable"] is True
-    teams = by_name(premier["teams"])
-    assert (teams["Arsenal"]["question_count"], teams["Arsenal"]["playable"]) == (10, True)
-    assert (teams["Chelsea"]["question_count"], teams["Chelsea"]["playable"]) == (0, False)  # coming soon
-    assert leagues["La Liga"]["playable"] is False
+    for data in LEAGUES:
+        league = leagues[data.LEAGUE["name"]]
+        assert league["question_count"] == len(data.QUESTIONS)  # a league quiz uses its clubs' questions too
+        assert league["playable"] == (len(data.QUESTIONS) >= MIN_QUESTIONS_TO_PLAY)
+        for team in league["teams"]:
+            expected = sum(1 for item in data.QUESTIONS if item["team"] == team["name"])
+            assert team["question_count"] == expected, team["name"]
+            assert team["playable"] == (expected >= MIN_QUESTIONS_TO_PLAY), team["name"]
 
 
 def test_playable_needs_ten_active_questions(client, db):
