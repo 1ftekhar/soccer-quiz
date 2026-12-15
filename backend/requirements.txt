@@ -1,5 +1,6 @@
+# What the app needs to RUN: this is all the production Docker image installs.
+# Test tools are in requirements-dev.txt (which includes this file too).
 # Exact versions ("pinned") so everyone, including CI, installs the same thing.
-# Install with:  pip install -r requirements.txt
 
 # --- Web framework ---
 fastapi==0.168.0
@@ -17,7 +18,3 @@ python-multipart==0.0.34      # lets FastAPI read the login form
 
 # --- Settings ---
 pydantic-settings==2.16.4     # reads settings from .env / environment variables
-
-# --- Testing ---
-pytest==9.2.0
-httpx2==2.18.1                # needed by FastAPI's TestClient

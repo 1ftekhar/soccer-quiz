@@ -1,0 +1,7 @@
+# Everything for development and CI: the app's own packages, plus test tools.
+# Install with:  pip install -r requirements-dev.txt
+-r requirements.txt
+
+# --- Testing ---
+pytest==9.2.0
+httpx2==2.18.1                # needed by FastAPI's TestClient

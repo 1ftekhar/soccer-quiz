@@ -62,7 +62,7 @@ In a terminal:
 cd backend
 python3.15 -m venv .venv              # first time only
 source .venv/bin/activate
-pip install -r requirements.txt       # first time only
+pip install -r requirements-dev.txt   # first time only (the app's packages plus test tools)
 alembic upgrade head                  # create or update the tables
 python -m scripts.seed                # load the 50 sample questions (safe to re-run)
 uvicorn app.main:app --reload
@@ -276,7 +276,8 @@ database with the same SQL file Docker uses locally, and runs `pytest`.
 ├── db/init/                  # SQL run once when the database is first created (test database)
 ├── .env.example              # template for local settings (copy to .env)
 ├── backend/
-│   ├── requirements.txt      # pinned Python packages
+│   ├── requirements.txt      # pinned packages the app needs to run (what Docker installs)
+│   ├── requirements-dev.txt  # those plus the test tools (for development and CI)
 │   ├── pytest.ini            # pytest settings
 │   ├── alembic.ini           # Alembic (migrations) settings
 │   ├── alembic/versions/     # migration files: each one is a versioned schema change

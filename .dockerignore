@@ -1,0 +1,31 @@
+# Files Docker must NOT copy into the image (like .gitignore, but for Docker).
+# This keeps secrets out of the image, and keeps it small and fast to build.
+
+# Secrets and local settings: the platform provides these as environment variables
+.env
+.env.*
+!.env.example
+
+# Version control, CI and editor folders
+.git
+.github
+.claude
+.vscode
+.idea
+.DS_Store
+
+# Installed packages and build output: the Dockerfile creates its own
+frontend/node_modules
+frontend/dist
+backend/.venv
+**/__pycache__
+**/*.pyc
+backend/.pytest_cache
+
+# Not needed to run the app
+backend/tests
+backend/pytest.ini
+backend/requirements-dev.txt
+db
+docker-compose.yml
+README.md
