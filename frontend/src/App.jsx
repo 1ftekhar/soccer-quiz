@@ -1,8 +1,8 @@
-// The app's layout (nav bar + page area) and its routes (which URL shows which page).
-import { Route, Routes, useLocation } from "react-router";
+// The app's layout (page area + bottom tab bar) and its routes (which URL shows which page).
+import { Route, Routes } from "react-router";
 
-import NavBar from "./components/NavBar.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import TabBar from "./components/TabBar.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
@@ -12,17 +12,11 @@ import QuizPage from "./pages/QuizPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
 
-// Screens that stand on their own, with no navigation around them.
-const FULL_SCREEN = ["/login", "/register"];
-
 export default function App() {
-  const { pathname } = useLocation();
-  const fullScreen = FULL_SCREEN.includes(pathname);
-
   return (
     <div className="min-h-screen">
-      {!fullScreen && <NavBar />}
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      {/* pb-32: room at the bottom, so the tab bar never covers the last item. */}
+      <main className="mx-auto max-w-xl px-5 pt-8 pb-32">
         <Routes>
           {/* Public pages */}
           <Route path="/" element={<HomePage />} />
@@ -61,6 +55,7 @@ export default function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
+      <TabBar />
     </div>
   );
 }
