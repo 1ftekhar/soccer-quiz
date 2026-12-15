@@ -85,6 +85,14 @@ body {
   animation: shake 400ms ease-in-out;
 }
 
+/* The clock gently pulses in the last 10 seconds. */
+@keyframes urgent {
+  50% { transform: scale(1.08); }
+}
+@utility animate-urgent {
+  animation: urgent 1s ease-in-out infinite;
+}
+
 /* ---- The animated logo (components/Logo.jsx) ------------------------------
    The ring draws itself round, then un-draws, like a clock hand going round. */
 @keyframes logo-sweep {

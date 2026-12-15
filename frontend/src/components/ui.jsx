@@ -37,7 +37,7 @@ export function Button({ variant = "primary", className = "", onClick, children,
         addRipple(event);
         onClick?.(event);
       }}
-      className={`press relative w-full overflow-hidden rounded-full px-6 py-3.5 text-[15px] font-medium disabled:opacity-60 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`press relative w-full overflow-hidden rounded-full px-6 py-3.5 text-[15px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-500 disabled:opacity-60 ${BUTTON_STYLES[variant]} ${className}`}
     >
       {children}
     </button>
@@ -56,6 +56,11 @@ const ICON_PATHS = {
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-15v5l3 2",
   chevron: "M9 6l6 6-6 6",
   logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4",
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.5l4.5 4.5L19 7",
+  star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+  arrowUp: "M12 19V5M6 11l6-6 6 6",
+  arrowDown: "M12 5v14M6 13l6 6 6-6",
 };
 
 export function Icon({ name, className = "h-5 w-5" }) {
