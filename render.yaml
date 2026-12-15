@@ -1,0 +1,49 @@
+# Render "Blueprint": the production setup, written as code.
+#
+# In Render's dashboard choose New -> Blueprint and pick this repo. Render reads
+# this file and creates (or later updates) everything listed here, so the setup
+# is reviewable, versioned in git and easy to recreate. This approach is
+# called "infrastructure as code".
+#
+# Reference: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: soccer-quiz-db
+    plan: free
+    # The database and its app must be in the same region to talk privately.
+    region: oregon
+    postgresMajorVersion: "17"  # same as docker-compose.yml and CI
+    databaseName: soccer_quiz
+    user: soccer
+    # An empty allow list means no one on the internet can connect to the
+    # database directly: only services inside Render (our web service) can.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: soccer-quiz
+    plan: free
+    region: oregon
+    # Build with our Dockerfile, from the repo root.
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Render calls this before sending traffic to a new version, and keeps the
+    # old version running if it doesn't answer "OK". So a broken deploy never
+    # replaces a working one.
+    healthCheckPath: /api/health
+    # Deploy automatically after a push to GitHub, but only once the CI checks
+    # (our tests and the Docker build) have passed.
+    autoDeployTrigger: checksPass
+    envVars:
+      # Render fills this in with the database's private address and password.
+      # It starts with "postgresql://", which config.py converts for psycopg.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: soccer-quiz-db
+          property: connectionString
+      # Render generates a long random value when the service is first created.
+      # It never appears in git or on your laptop.
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # (PORT is set by Render itself; start.sh reads it.)

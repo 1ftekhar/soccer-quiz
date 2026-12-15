@@ -1,5 +1,8 @@
-# Runs the backend test suite on GitHub's servers whenever code is pushed,
-# or a pull request is opened, so a broken change shows up straight away.
+# Runs on GitHub's servers whenever code is pushed, or a pull request is
+# opened, so a broken change shows up straight away. Two jobs run side by side:
+#   backend-tests: the pytest suite
+#   docker-image:  builds the production image and checks it starts and is healthy
+# Render only deploys a commit once both have passed (see render.yaml).
 #
 # GitHub reads every .yml file in .github/workflows/ automatically.
 name: Tests
@@ -66,3 +69,59 @@ jobs:
       # so this step tests the migrations too.
       - name: Run the tests
         run: pytest -v
+
+  docker-image:
+    runs-on: ubuntu-latest
+
+    # Its own throwaway database, so the container can start up for real.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: soccer
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: soccer_quiz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U soccer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Build the production image
+        run: docker build -t soccer-quiz .
+
+      # Start the container the way Render will: a "postgresql://" database
+      # URL, a PORT to listen on, and a secret. "--network host" lets the
+      # container reach the database at localhost, like the steps above can.
+      - name: Start the container
+        run: >-
+          docker run -d --name app --network host
+          -e PORT=10000
+          -e DATABASE_URL=postgresql://soccer:ci_password@localhost:5432/soccer_quiz
+          -e JWT_SECRET_KEY=ci-only-secret-key-that-is-at-least-32-bytes-long
+          soccer-quiz
+
+      # Wait up to a minute for it to run migrations, seed and answer. If it
+      # never becomes healthy, print its log so the failure is easy to read.
+      - name: Check it becomes healthy
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -sf http://localhost:10000/api/health; then
+              echo
+              # The home page must be the React app. If grep finds nothing,
+              # this line fails and so does the step.
+              curl -sf http://localhost:10000/ | grep -q '<div id="root">'
+              echo "React app served"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The container never became healthy. Its log:"
+          docker logs app
+          exit 1
