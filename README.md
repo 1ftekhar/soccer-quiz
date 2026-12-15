@@ -31,6 +31,16 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 - Built mobile-first, with a bottom tab bar within thumb reach
 - Every answer is logged, so question difficulty can be recalibrated automatically later
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01-login.png" width="180" alt="Log-in screen with the Extra Time logo">
+  <img src="docs/screenshots/02-play.png" width="180" alt="Picking a team to play">
+  <img src="docs/screenshots/03-quiz.png" width="180" alt="A question answered correctly: +1 point and +1 second">
+  <img src="docs/screenshots/04-results.png" width="180" alt="Results: score ring, accuracy and stats">
+  <img src="docs/screenshots/05-leaderboard.png" width="180" alt="Leaderboard with a podium and your own position pinned">
+</p>
+
 ## Tech stack
 
 | Part      | Technology                                       |
@@ -425,6 +435,7 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
 ├── render.yaml               # Render Blueprint: the production setup as code
 ├── docker-compose.yml        # PostgreSQL for local development
 ├── db/init/                  # SQL run once when the database is first created (test database)
+├── docs/screenshots/         # the README's screenshots (phone size)
 ├── .env.example              # template for local settings (copy to .env)
 ├── backend/
 │   ├── requirements.txt      # pinned packages the app needs to run (what Docker installs)
