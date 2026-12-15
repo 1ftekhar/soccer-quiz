@@ -21,7 +21,9 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 # Reads the token from the "Authorization: Bearer <token>" header.
 # tokenUrl tells the /docs page where to log in (its "Authorize" button).
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+# It's relative (no leading "/"), so it also works when the API is served
+# under /api in production: the docs page then logs in at /api/auth/login.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 
 def get_current_user(db: DbSession, token: Annotated[str, Depends(oauth2_scheme)]) -> User:

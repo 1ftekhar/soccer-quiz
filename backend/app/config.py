@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 
+    # Where the built React app is (only used by app/server.py, in production).
+    frontend_dist_dir: Path = ROOT_DIR / "frontend" / "dist"
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         # .env also holds POSTGRES_* values meant for Docker, so ignore extras.
