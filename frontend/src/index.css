@@ -1,12 +1,129 @@
 /* Tailwind v4: one import brings in all the utility classes (bg-*, text-*, p-*, ...). */
 @import "tailwindcss";
 
-/* Our own colours, usable as classes like bg-pitch-700 or text-pitch-600. */
+/* The two fonts, served from our own site (no request to Google Fonts):
+   Newsreader, a serif, for headings and questions; Inter for everything else. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/newsreader";
+
+/* The Extra Time theme. Each colour becomes classes like bg-teal-700 or
+   text-coral-500; each font becomes font-serif / font-sans. */
 @theme {
-  --color-pitch-50: #f0fdf4;
-  --color-pitch-100: #dcfce7;
-  --color-pitch-600: #16a34a;
-  --color-pitch-700: #15803d;
-  --color-pitch-800: #166534;
-  --color-pitch-900: #14532d;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+
+  /* Deep teal: headers, main buttons, selected answers. */
+  --color-teal-50: #e6f0ef;
+  --color-teal-100: #dcedea;
+  --color-teal-600: #2c6a70;
+  --color-teal-700: #1d4d52;
+  --color-teal-800: #163b3f;
+  --color-teal-900: #102c2f;
+
+  /* Terracotta coral: the clock, highlights, the results ring. */
+  --color-coral-100: #f6e1dc;
+  --color-coral-400: #e39a86;
+  --color-coral-500: #d9826f;
+  --color-coral-700: #9c4a38;
+
+  /* Warm neutrals: the page background, borders, quiet text. */
+  --color-cream: #fbf7f3;
+  --color-sand: #e8ddd3;
+  --color-ink: #1d3b3f;
+  --color-muted: #6e7f80;
+
+  /* Right and wrong answers. */
+  --color-right: #2f8f5b;
+  --color-wrong: #b35f4c;
+
+  /* TEMPORARY, during the redesign: the old green "pitch" colours, pointed at
+     the new teal, so pages not redesigned yet still look at home. Delete these
+     once no file uses a pitch-* class. */
+  --color-pitch-50: var(--color-cream);
+  --color-pitch-100: var(--color-teal-100);
+  --color-pitch-600: var(--color-teal-600);
+  --color-pitch-700: var(--color-teal-700);
+  --color-pitch-800: var(--color-teal-800);
+  --color-pitch-900: var(--color-teal-900);
+}
+
+/* The whole app: cream background, dark ink text, Inter. */
+body {
+  @apply bg-cream font-sans text-ink antialiased;
+}
+
+/* ---- Tap feedback, shared by every button ---------------------------------
+   "press": shrinks slightly while held, and springs back (the curve overshoots). */
+@utility press {
+  transition: transform 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+}
+
+/* The ripple from a tapped button (components/ui.jsx adds and removes it). */
+@keyframes ripple {
+  to { transform: scale(4); opacity: 0; }
+}
+.ripple {
+  position: absolute;
+  border-radius: 9999px;
+  /* The button's text colour, so it shows on any button: white on teal, teal on white. */
+  background: currentColor;
+  opacity: 0.25;
+  transform: scale(0);
+  animation: ripple 600ms ease-out forwards;
+  pointer-events: none;
+}
+
+/* A wrong answer shakes. */
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+@utility animate-shake {
+  animation: shake 400ms ease-in-out;
+}
+
+/* ---- The animated logo (components/Logo.jsx) ------------------------------
+   The ring draws itself round, then un-draws, like a clock hand going round. */
+@keyframes logo-sweep {
+  0% { stroke-dashoffset: 238.76; }
+  55% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -238.76; }
+}
+@keyframes logo-spin { to { transform: rotate(360deg); } }
+@keyframes logo-bob { 50% { transform: translateY(-3px); } }
+
+.logo-animated .logo-ring {
+  animation: logo-sweep 3.2s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+.logo-animated .logo-ball {
+  transform-origin: 48px 48px;
+  animation: logo-spin 8s linear infinite;
+}
+.logo-animated {
+  animation: logo-bob 1.6s ease-in-out infinite;
+}
+
+/* Accessibility: people can ask their phone or computer for less motion
+   ("Reduce motion"). Then every CSS animation and transition is switched
+   off. (Motion, the animation library, reads the same setting; see main.jsx.) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  /* The logo stands still, with its clock ring fully drawn. */
+  .logo-animated,
+  .logo-animated .logo-ring,
+  .logo-animated .logo-ball {
+    animation: none !important;
+  }
+  .logo-animated .logo-ring {
+    stroke-dashoffset: 0;
+  }
 }

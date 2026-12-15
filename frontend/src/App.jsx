@@ -1,5 +1,5 @@
 // The app's layout (nav bar + page area) and its routes (which URL shows which page).
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 
 import NavBar from "./components/NavBar.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -12,10 +12,16 @@ import QuizPage from "./pages/QuizPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
 
+// Screens that stand on their own, with no navigation around them.
+const FULL_SCREEN = ["/login", "/register"];
+
 export default function App() {
+  const { pathname } = useLocation();
+  const fullScreen = FULL_SCREEN.includes(pathname);
+
   return (
-    <div className="min-h-screen bg-pitch-50 text-slate-800">
-      <NavBar />
+    <div className="min-h-screen">
+      {!fullScreen && <NavBar />}
       <main className="mx-auto max-w-3xl px-4 py-8">
         <Routes>
           {/* Public pages */}

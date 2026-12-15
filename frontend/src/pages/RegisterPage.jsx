@@ -20,17 +20,15 @@ export default function RegisterPage() {
 
   return (
     <AuthForm
-      title="Create an account"
-      submitLabel="Sign up"
+      title="Join the squad"
+      subtitle="Create an account to save your scores."
+      submitLabel="Create account"
       onSubmit={handleRegister}
       validate
       footer={
-        <>
-          Already have an account?{" "}
-          <Link to="/login" state={location.state} className="font-medium text-pitch-700 underline">
-            Log in
-          </Link>
-        </>
+        <Link to="/login" state={location.state} className="press inline-block p-2 hover:underline">
+          I already have an account
+        </Link>
       }
     />
   );

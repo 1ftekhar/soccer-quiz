@@ -1,6 +1,7 @@
 // The entry point: finds <div id="root"> in index.html and renders the app into it.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { MotionConfig } from "motion/react";
 import { BrowserRouter } from "react-router";
 
 import App from "./App.jsx";
@@ -15,7 +16,11 @@ createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       {/* AuthProvider: makes the logged-in user available to every page. */}
       <AuthProvider>
-        <App />
+        {/* reducedMotion="user": if the device asks for less motion, Motion
+            skips movement animations (fades still run, but nothing slides). */}
+        <MotionConfig reducedMotion="user">
+          <App />
+        </MotionConfig>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

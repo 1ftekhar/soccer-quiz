@@ -21,16 +21,14 @@ export default function LoginPage() {
 
   return (
     <AuthForm
-      title="Log in"
+      title="Welcome back!"
+      subtitle="Ready to test your football knowledge?"
       submitLabel="Log in"
       onSubmit={handleLogin}
       footer={
-        <>
-          New here?{" "}
-          <Link to="/register" state={location.state} className="font-medium text-pitch-700 underline">
-            Create an account
-          </Link>
-        </>
+        <Link to="/register" state={location.state} className="press inline-block p-2 hover:underline">
+          Create account
+        </Link>
       }
     />
   );

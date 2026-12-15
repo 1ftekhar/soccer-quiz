@@ -1,11 +1,30 @@
-// The username + password form, shared by the login and sign-up pages.
+// The log-in and sign-up screen: the animated logo, the app's name, a
+// username and password form, and a link to switch between the two.
+// This is the only screen that shows the app's name.
+import { motion } from "motion/react";
 import { useState } from "react";
 
-export default function AuthForm({ title, submitLabel, onSubmit, footer, validate = false }) {
+import Logo, { APP_NAME, TAGLINE } from "./Logo.jsx";
+import { Button, TextField } from "./ui.jsx";
+
+// Motion "variants": named animation states. The parent tells its children
+// to animate one after another (staggerChildren), so the screen builds up
+// from top to bottom instead of appearing all at once.
+const screen = {
+  hidden: {},
+  shown: { transition: { staggerChildren: 0.06 } },
+};
+const rise = {
+  hidden: { opacity: 0, y: 14 },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } },
+};
+
+export default function AuthForm({ title, subtitle, submitLabel, onSubmit, footer, validate = false }) {
   // "Controlled inputs": React state holds what's typed, and the inputs show it.
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
+  const [attempts, setAttempts] = useState(0); // counts failed tries, to replay the shake
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event) {
@@ -16,6 +35,7 @@ export default function AuthForm({ title, submitLabel, onSubmit, footer, validat
       await onSubmit(username, password);
     } catch (err) {
       setError(err.message); // e.g. "Incorrect username or password"
+      setAttempts((n) => n + 1);
       setSubmitting(false);
     }
     // On success the page navigates away, so there's nothing to reset.
@@ -27,55 +47,70 @@ export default function AuthForm({ title, submitLabel, onSubmit, footer, validat
   const passwordRules = validate ? { minLength: 8, maxLength: 128 } : {};
 
   return (
-    <section className="mx-auto max-w-sm rounded-xl bg-white p-6 shadow-sm">
-      <h1 className="text-2xl font-bold text-pitch-900">{title}</h1>
+    <motion.section
+      variants={screen}
+      initial="hidden"
+      animate="shown"
+      className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-sm flex-col items-center pt-6 text-center"
+    >
+      <motion.div variants={rise}>
+        <Logo size={88} animated />
+      </motion.div>
+      <motion.p variants={rise} className="mt-3 font-serif text-[26px] leading-none text-teal-700">
+        {APP_NAME}
+      </motion.p>
+      <motion.p variants={rise} className="mt-1 text-[13px] text-muted">
+        {TAGLINE}
+      </motion.p>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        <label className="block">
-          <span className="text-sm font-medium text-slate-700">Username</span>
-          <input
-            type="text"
-            required
-            autoComplete="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            title={validate ? "3–30 letters, numbers or underscores" : undefined}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-pitch-600 focus:outline-none focus:ring-2 focus:ring-pitch-100"
-            {...usernameRules}
-          />
-          {validate && <span className="mt-1 block text-xs text-slate-500">3–30 letters, numbers or _</span>}
-        </label>
+      <motion.h1 variants={rise} className="mt-9 font-serif text-[30px] leading-tight">
+        {title}
+      </motion.h1>
+      <motion.p variants={rise} className="mt-1 text-sm text-muted">
+        {subtitle}
+      </motion.p>
 
-        <label className="block">
-          <span className="text-sm font-medium text-slate-700">Password</span>
-          <input
-            type="password"
-            required
-            autoComplete={validate ? "new-password" : "current-password"}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-pitch-600 focus:outline-none focus:ring-2 focus:ring-pitch-100"
-            {...passwordRules}
-          />
-          {validate && <span className="mt-1 block text-xs text-slate-500">At least 8 characters</span>}
-        </label>
+      <motion.form variants={rise} onSubmit={handleSubmit} className="mt-7 w-full space-y-3 text-left">
+        <TextField
+          icon="user"
+          label="Username"
+          hint={validate ? "3–30 letters, numbers or _" : undefined}
+          required
+          autoComplete="username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          title={validate ? "3–30 letters, numbers or underscores" : undefined}
+          {...usernameRules}
+        />
+        <TextField
+          icon="lock"
+          label="Password"
+          type="password"
+          hint={validate ? "At least 8 characters" : undefined}
+          required
+          autoComplete={validate ? "new-password" : "current-password"}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          {...passwordRules}
+        />
 
-        {error && (
-          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {/* role="alert": screen readers read the message out as soon as it appears. */}
+        <p role="alert" className="min-h-5 px-4 text-sm text-wrong">
+          {error}
+        </p>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-md bg-pitch-700 px-4 py-2 font-semibold text-white hover:bg-pitch-800 disabled:opacity-60"
-        >
-          {submitting ? "Please wait…" : submitLabel}
-        </button>
-      </form>
+        {/* A new key on each failed try makes React replace the element,
+            which replays its shake animation. */}
+        <div key={attempts} className={attempts > 0 ? "animate-shake" : undefined}>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Please wait…" : submitLabel}
+          </Button>
+        </div>
+      </motion.form>
 
-      <p className="mt-4 text-center text-sm text-slate-600">{footer}</p>
-    </section>
+      <motion.p variants={rise} className="mt-5 text-sm font-medium text-teal-700">
+        {footer}
+      </motion.p>
+    </motion.section>
   );
 }
