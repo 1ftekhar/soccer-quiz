@@ -342,7 +342,7 @@ export default function LeaderboardPage() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className="fixed inset-x-0 bottom-20 z-30 px-5"
+            className="fixed inset-x-0 bottom-[68px] z-30 px-5"
             aria-label="Your position"
           >
             <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-teal-700 px-4 py-2.5 text-white shadow-[0_8px_24px_rgb(16_44_47/0.3)]">

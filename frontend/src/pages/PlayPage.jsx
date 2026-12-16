@@ -7,17 +7,11 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import CodeTag, { tintStyle } from "../components/CodeTag.jsx";
 import Flag from "../components/Flag.jsx";
+import { RingBadge } from "../components/Logo.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
-import { BottomSheet, Button, Icon } from "../components/ui.jsx";
+import { Icon } from "../components/ui.jsx";
 
-
-const RULES = [
-  ["clock", "You start with 90 seconds. Answer as many questions as you can."],
-  ["play", "A right answer adds a second. A wrong one takes a second away."],
-  ["trophy", "Get 3 right in a row and the questions get harder: easy, then medium, then hard."],
-  ["info", "Easy is worth 1 point, medium 2 and hard 3. Your best score goes on the leaderboard."],
-];
 
 // The rows and tiles appear one after another (staggerChildren), rising into place.
 const list = { hidden: {}, shown: { transition: { staggerChildren: 0.05 } } };
@@ -142,7 +136,6 @@ export default function PlayPage() {
   const [leagues, setLeagues] = useState(null); // null = still loading
   const [error, setError] = useState(null);
   const [startingKey, setStartingKey] = useState(null); // which card is starting a quiz
-  const [rulesOpen, setRulesOpen] = useState(false);
 
   // League quiz or Team quiz, chosen on the Play home page, lives in the URL
   // (?view=teams): Back returns to the same list after a quiz. There's no
@@ -183,7 +176,16 @@ export default function PlayPage() {
 
   return (
     <section>
-      <PitchHeader markings={view === "teams" ? "box" : "centre"}>
+      <PitchHeader
+        markings={view === "teams" ? "box" : "centre"}
+        logo={
+          view === "teams" ? (
+            <RingBadge icon="shirt" badgeClass="bg-card text-ink" />
+          ) : (
+            <RingBadge icon="flag" badgeClass="bg-teal-700 text-white" />
+          )
+        }
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {/* Back to the Play home page. */}
@@ -198,16 +200,6 @@ export default function PlayPage() {
               segments={[{ label: view === "teams" ? "Team quiz" : "League quiz" }, { label: "90s · ±1s", tone: "coral" }]}
             />
           </div>
-          {/* The rules, opened in a bottom sheet. */}
-          <motion.button
-            type="button"
-            onClick={() => setRulesOpen(true)}
-            whileTap={{ scale: 0.92 }}
-            aria-label="How to play"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15"
-          >
-            <Icon name="info" className="h-4 w-4" />
-          </motion.button>
         </div>
         {/* The heading: which list this is. */}
         <AnimatePresence mode="wait" initial={false}>
@@ -239,22 +231,6 @@ export default function PlayPage() {
         </AnimatePresence>
       </div>
 
-      <BottomSheet open={rulesOpen} onClose={() => setRulesOpen(false)} label="How to play">
-        <h2 className="font-score text-[34px] leading-none tracking-wide">How to play</h2>
-        <ul className="mt-4 space-y-3.5">
-          {RULES.map(([icon, text]) => (
-            <li key={icon} className="flex gap-3 text-[15px] leading-snug">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
-                <Icon name={icon} className="h-4.5 w-4.5" />
-              </span>
-              <span className="pt-1">{text}</span>
-            </li>
-          ))}
-        </ul>
-        <Button onClick={() => setRulesOpen(false)} className="mt-6" autoFocus>
-          Got it
-        </Button>
-      </BottomSheet>
     </section>
   );
 }

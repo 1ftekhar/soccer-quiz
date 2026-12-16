@@ -49,7 +49,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
   iPhone too, and follow the phone's silent switch
 - **Animated everywhere:** every tap gives feedback, pages slide in and numbers count up.
   All of it switches off for players who turn on "Reduce motion"
-- Built mobile-first, with a dark scoreboard-style tab bar (Play, Table, You) within thumb reach
+- Built mobile-first, with a dark scoreboard-style tab bar (Play, Table, Rules, You) within thumb reach
 - Every answer is logged, so question difficulty can be recalibrated automatically later
 
 ## Screenshots

@@ -193,7 +193,7 @@ export default function PlayHomePage() {
 
   return (
     <motion.section variants={page} initial="hidden" animate="shown">
-      <PitchHeader markings="centre">
+      <PitchHeader markings="centre" logo={false}>
         <motion.div variants={rise}>
           <ScoreBug
             segments={[

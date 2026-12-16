@@ -25,7 +25,9 @@ const MARKINGS = {
   ),
 };
 
-// logo={false} leaves the corner logo out (the log-in screen has a big one instead).
+// logo: true for the spinning ball, false for none (the Play home and the
+// log-in screen), or any element to put in the corner instead (the pickers
+// show a RingBadge).
 export default function PitchHeader({ markings = "centre", logo = true, className = "", children }) {
   return (
     <header
@@ -53,7 +55,7 @@ export default function PitchHeader({ markings = "centre", logo = true, classNam
       {logo && (
         // Decorative here: the app's name is already in the browser tab.
         <div aria-hidden="true" className="absolute top-2.5 right-3.5">
-          <Logo size={50} animated />
+          {logo === true ? <Logo size={50} animated /> : logo}
         </div>
       )}
       {/* The first row (score bug, buttons) stops short of the logo's corner. */}
