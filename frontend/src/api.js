@@ -61,6 +61,30 @@ function parseJson(text) {
   }
 }
 
+// --- "Is the server waking up?" ----------------------------------------------
+// On the free hosting plan the server sleeps when nobody's playing, and the
+// first request can take up to a minute while it wakes. A request that takes
+// longer than SLOW_AFTER_MS counts as "slow" until it finishes; while any
+// request is slow, the app shows the "Warming up the stadium" screen.
+const SLOW_AFTER_MS = 3000;
+let slowRequests = 0;
+const slowListeners = new Set();
+
+function changeSlowRequests(by) {
+  slowRequests += by;
+  slowListeners.forEach((listener) => listener());
+}
+
+// For useSyncExternalStore (see WakingUp.jsx).
+export function subscribeToSlowRequests(listener) {
+  slowListeners.add(listener);
+  return () => slowListeners.delete(listener);
+}
+
+export function isServerSlow() {
+  return slowRequests > 0;
+}
+
 // --- The request helper -------------------------------------------------------
 /**
  * Calls the API and returns the parsed JSON response.
@@ -87,15 +111,28 @@ export async function api(path, { method = "GET", json, form } = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  let response;
-  try {
-    response = await fetch(`/api${path}`, { method, headers, body });
-  } catch {
-    // fetch only throws when there's no response at all (e.g. no network).
-    throw new ApiError(0, SERVER_DOWN);
-  }
+  // If this request is still going after SLOW_AFTER_MS, it counts as slow
+  // until it finishes (the "finally" below runs whether it worked or not).
+  let slow = false;
+  const slowTimer = setTimeout(() => {
+    slow = true;
+    changeSlowRequests(+1);
+  }, SLOW_AFTER_MS);
 
-  const data = parseJson(await response.text());
+  let response;
+  let data;
+  try {
+    try {
+      response = await fetch(`/api${path}`, { method, headers, body });
+    } catch {
+      // fetch only throws when there's no response at all (e.g. no network).
+      throw new ApiError(0, SERVER_DOWN);
+    }
+    data = parseJson(await response.text());
+  } finally {
+    clearTimeout(slowTimer);
+    if (slow) changeSlowRequests(-1);
+  }
 
   if (!response.ok) {
     // We sent a token and the server said 401: the token is no good any more.

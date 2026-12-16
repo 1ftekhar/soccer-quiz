@@ -13,9 +13,13 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 **▶ Live demo: https://soccer-quiz-dzp9.onrender.com**
 
 > It runs on a free server that sleeps when nobody is using it, so the first visit may take
-> about a minute to load. After that it's quick.
+> about a minute to load (the app shows a "Warming up the stadium" screen meanwhile). After
+> that it's quick.
 
 **Features**
+- A **start screen** with just three choices: Log in, Sign up and Play as guest (guest play
+  is coming next). Choosing one shrinks the pitch to the top and slides the form up from the
+  bottom
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
 - Pick **Leagues or Teams**: a whole league (Premier League, La Liga, Bundesliga, Serie A,
   Ligue 1) or one of 18 clubs
@@ -30,7 +34,9 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 - A leaderboard of each player's best score per category: the **top 3 as shirts** on the
   pitch, filters by league and club, and **your own position pinned** even when you're
   outside the top 20
-- **A matchday look:** every screen has a striped pitch header with a TV-style score bug
+- **A matchday look:** every screen has a striped pitch header with a TV-style score bug,
+  and the **Extra Time logo** is a score bug too: EXTRA and TIME on slanted bars, with a big
+  spinning ball inside a clock ring where they meet
 - **Match sounds:** a kick-off whistle, a crowd roar for a goal, a buzz for a yellow card,
   ticks for the last five seconds and the final whistle, with a mute button. They work on
   iPhone too, and follow the phone's silent switch
@@ -42,7 +48,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/01-login.png" width="180" alt="Log-in screen with the Extra Time logo">
+  <img src="docs/screenshots/01-login.png" width="180" alt="The Extra Time start screen">
   <img src="docs/screenshots/02-play.png" width="180" alt="Picking a team to play">
   <img src="docs/screenshots/03-quiz.png" width="180" alt="A question answered correctly: GOAL! in the answer and +1s in the score bug">
   <img src="docs/screenshots/04-results.png" width="180" alt="Full time: a 6–1 scoreboard and the match report">
@@ -53,7 +59,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 
 | Part      | Technology                                       |
 |-----------|--------------------------------------------------|
-| Frontend  | React 19 (Vite), React Router, Tailwind CSS 4, Motion (animations), self-hosted fonts (Bebas Neue, Oswald, Newsreader, Inter) |
+| Frontend  | React 19 (Vite), React Router, Tailwind CSS 4, Motion (animations), one self-hosted font (Oswald) |
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
@@ -210,9 +216,9 @@ leagues, and a mix of difficulties for each club.
   striped pitch header ([`PitchHeader`](frontend/src/components/PitchHeader.jsx): one CSS
   gradient for the mown stripes, a small SVG for the pitch lines) carrying a TV-style score
   bug ([`ScoreBug`](frontend/src/components/ScoreBug.jsx): angled segments cut with CSS
-  `clip-path`). The fonts each have one job: **Bebas Neue** for scoreboard numbers and
-  headings, **Oswald** for labels and buttons, **Newsreader** for the questions, and
-  **Inter** for everything else. The colours are defined once, as Tailwind theme variables in
+  `clip-path`). The whole app uses **one font, Oswald**, a condensed typeface that
+  suits scoreboards and kit lettering. Scores and headings use its bold weight. One font keeps
+  the look consistent and means only one font file to download. The colours are defined once, as Tailwind theme variables in
   [`index.css`](frontend/src/index.css). Clubs and leagues are shown as small two-colour
   code tags (ARS, ENG…) in colours chosen for this app: no real crests or league logos.
 - **Reusable pieces** live in [`components/ui.jsx`](frontend/src/components/ui.jsx): the
@@ -402,6 +408,13 @@ next visit waits while it starts up again. Render's free PostgreSQL has a limite
 Blueprint and redeploy: the start script rebuilds the tables and reloads the questions
 automatically. Player accounts and scores would be lost; a paid database keeps them.
 
+**The "Warming up the stadium" screen.** So a sleeping server doesn't look like a broken
+site, the app opens by calling `/health` to start waking it. Any request that takes longer
+than 3 seconds counts as slow, and while one is slow a full-screen pitch says *"Warming up
+the stadium…"* with a ball rolling along the touchline. It fades away as soon as the reply
+arrives. The tracking lives in [`api.js`](frontend/src/api.js), next to every request, and
+the screen in [`WakingUp.jsx`](frontend/src/components/WakingUp.jsx).
+
 ## Design decisions
 
 | Decision | Why | Tradeoff |
@@ -495,9 +508,9 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
         ├── sound.js          # match sounds, generated with the Web Audio API
         ├── categories.js     # finds a category's name in the /categories list
         ├── components/       # ui.jsx (Button, TextField, toggle, sheet), TabBar, Logo,
-        │                     #   AuthForm, ProtectedRoute, PitchHeader, ScoreBug,
-        │                     #   CodeTag, Shirt, LevelBars, SoundToggle, QuizStatus, QuestionCard,
+        │                     #   Wordmark, AuthForm, ProtectedRoute, PitchHeader, ScoreBug,
+        │                     #   CodeTag, Shirt, LevelBars, SoundToggle, WakingUp, QuizStatus, QuestionCard,
         │                     #   CountUp, Avatar
-        └── pages/            # Home, Login, Register, Play, Quiz, Results,
+        └── pages/            # Home, Start (log in and sign up), Play, Quiz, Results,
                               #   Leaderboard, NotFound
 ```

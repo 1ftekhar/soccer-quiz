@@ -9,6 +9,8 @@ const BUTTON_STYLES = {
   primary: "bg-teal-700 text-white hover:bg-teal-800",
   accent: "bg-coral-500 text-white hover:bg-coral-700",
   outline: "border-[1.5px] border-teal-700 text-teal-700 hover:bg-teal-50",
+  light: "bg-white text-teal-800 hover:bg-cream",
+  card: "bg-card text-teal-900 hover:brightness-95", // referee yellow
 };
 
 // The ripple: a circle that grows out from where you tapped, then fades.
@@ -64,6 +66,7 @@ const ICON_PATHS = {
   crown: "M4 18h16M5 15 3.5 7l5 3.5L12 5l3.5 5.5 5-3.5L19 15z",
   soundOn: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11",
   soundOff: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5",
+  whistle: "M9 19a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm4-8.5L21 7v4.5h-6.5M9 14h.01",
 };
 
 export function Icon({ name, className = "h-5 w-5" }) {

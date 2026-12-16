@@ -11,7 +11,7 @@ export default function Shirt({ number, colour, trim, size = 56 }) {
       />
       {/* The collar, and the number in scoreboard digits. */}
       <path d="M14 2 Q22 8 30 2" fill="none" stroke={trim} strokeWidth="2" />
-      <text x="22" y="32" textAnchor="middle" fontFamily="Bebas Neue" fontSize="18" fill={trim}>
+      <text x="22" y="32" textAnchor="middle" fontFamily="Oswald Variable, sans-serif" fontWeight="600" fontSize="17" fill={trim}>
         {number}
       </text>
     </svg>

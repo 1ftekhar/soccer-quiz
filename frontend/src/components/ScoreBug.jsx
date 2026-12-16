@@ -1,7 +1,7 @@
 // The angled bar from a TV match broadcast ("score bug"): a few segments side
 // by side, each slanted and overlapping the one before.
 //   <ScoreBug segments={[{ label: "Arsenal" }, { value: "1:07", tone: "coral" }]} />
-// A segment has a "label" (small Oswald capitals) or a "value" (big scoreboard
+// A segment has a "label" (small capitals) or a "value" (big scoreboard
 // digits), and a tone: white, coral, dark, wrong, right or card.
 // When a label changes (say "Arsenal" -> "Goal! +1s"), the new one drops in.
 import { AnimatePresence, motion } from "motion/react";

@@ -3,14 +3,14 @@ import { Route, Routes } from "react-router";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import TabBar from "./components/TabBar.jsx";
+import WakingUp from "./components/WakingUp.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PlayPage from "./pages/PlayPage.jsx";
 import QuizPage from "./pages/QuizPage.jsx";
-import RegisterPage from "./pages/RegisterPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
+import StartPage from "./pages/StartPage.jsx";
 
 export default function App() {
   return (
@@ -20,8 +20,8 @@ export default function App() {
         <Routes>
           {/* Public pages */}
           <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={<StartPage />} />
+          <Route path="/register" element={<StartPage openForm="signup" />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
 
           {/* Logged-in only */}
@@ -56,6 +56,7 @@ export default function App() {
         </Routes>
       </main>
       <TabBar />
+      <WakingUp />
     </div>
   );
 }

@@ -7,7 +7,12 @@ import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
 import "./index.css";
+import { api } from "./api.js";
 import { unlockAudio } from "./sound.js";
+
+// Wake the server as soon as the page opens, so it's ready by the time the
+// player taps something. If it's asleep, the "Warming up" screen shows.
+api("/health").catch(() => {});
 
 // Phones only allow sound after a tap, so the first taps "unlock" it.
 // (Both events: iPhones count a finished touch, other devices a pointer press.)
