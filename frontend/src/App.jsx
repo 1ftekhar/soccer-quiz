@@ -7,6 +7,7 @@ import WakingUp from "./components/WakingUp.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import PlayHomePage from "./pages/PlayHomePage.jsx";
 import PlayPage from "./pages/PlayPage.jsx";
 import QuizPage from "./pages/QuizPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
@@ -27,6 +28,15 @@ export default function App() {
           {/* Logged-in only */}
           <Route
             path="/play"
+            element={
+              <ProtectedRoute>
+                <PlayHomePage />
+              </ProtectedRoute>
+            }
+          />
+          {/* The league and club picker, opened from the Play home page. */}
+          <Route
+            path="/play/pick"
             element={
               <ProtectedRoute>
                 <PlayPage />

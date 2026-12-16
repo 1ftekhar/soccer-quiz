@@ -29,6 +29,9 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 - **Timed quizzes:** 90 seconds to answer as many as you can; a right answer adds a second,
   a wrong one takes a second away. A right answer scores a **GOAL!**, a wrong one gets a
   **yellow card**, and the next question follows automatically
+- A **Play home page** after log-in: your stats on a scoreboard (games, best score, % right,
+  best streak) and overall rank, three big choices (**League quiz**, **Team quiz** and
+  **Quick play**, which starts a random league or club), and your last four games as score bugs
 - A **full-time** results screen: a scoreboard (right answers against wrong ones) and a
   match report with possession, points, top level, cards and best streak
 - A leaderboard of each player's best score per category: the **top 3 as shirts** on the
@@ -42,7 +45,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
   iPhone too, and follow the phone's silent switch
 - **Animated everywhere:** every tap gives feedback, pages slide in and numbers count up.
   All of it switches off for players who turn on "Reduce motion"
-- Built mobile-first, with a bottom tab bar within thumb reach
+- Built mobile-first, with a dark scoreboard-style tab bar (Play, Table, You) within thumb reach
 - Every answer is logged, so question difficulty can be recalibrated automatically later
 
 ## Screenshots
@@ -63,7 +66,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 219 tests against a real PostgreSQL test database |
+| Tests     | pytest: 233 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -282,6 +285,15 @@ filtered views can be shared, bookmarked and reached with the Back button. Your 
 pinned to the bottom of the screen, and hides itself (using an `IntersectionObserver`) when
 your real row is already visible.
 
+### Play home page
+`GET /me/summary` returns everything the Play home page shows in one request: games played,
+best score, accuracy, best streak, overall rank and the last four games. It counts the same
+games as the leaderboard (finished, timed) and gets the rank from the **same ranking query**,
+so the two pages always agree. A quiz has no opponent, so each recent game's W, D or L
+compares right answers with wrong ones. The best streak is the longest run **inside one
+game**: two right answers at the end of one game and two at the start of the next don't make
+a streak of four (there's a test for exactly that).
+
 ## API reference
 
 🔒 = needs `Authorization: Bearer <token>`. The full interactive docs are at `/docs`.
@@ -298,6 +310,7 @@ your real row is already visible.
 | POST | `/quizzes/{id}/answer` 🔒 | `{"question_id", "chosen_option": "A"–"D"}` → result, new state, next question |
 | GET | `/quizzes/{id}` 🔒 | The quiz's state and results, including the number correct and the best streak |
 | GET | `/leaderboard` | `?limit=` (1–100, default 10), `?league_id=` (whole-league quizzes), `?team_id=` |
+| GET | `/me/summary` 🔒 | Your stats, overall rank and last four games, for the Play home page |
 | GET | `/leaderboard/me` 🔒 | Your own rank and best score (same filters), even outside the top 10; `null` if you haven't played that category |
 
 ## Database schema
@@ -330,7 +343,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-219 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+233 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast
@@ -491,7 +504,7 @@ the screen in [`WakingUp.jsx`](frontend/src/components/WakingUp.jsx).
 │   │   ├── security.py       # password hashing and JWT tokens
 │   │   ├── deps.py           # shared dependencies (DB session, current user)
 │   │   ├── quiz_engine.py    # the quiz rules: levels, streaks, points (pure functions)
-│   │   └── routers/          # auth, categories, quizzes, leaderboard endpoints
+│   │   └── routers/          # auth, categories, quizzes, leaderboard, me endpoints
 │   ├── scripts/
 │   │   ├── seed.py           # loads the quiz content (safe to re-run)
 │   │   └── seed_data/        # one file per league: its clubs and questions
@@ -511,6 +524,6 @@ the screen in [`WakingUp.jsx`](frontend/src/components/WakingUp.jsx).
         │                     #   Wordmark, AuthForm, ProtectedRoute, PitchHeader, ScoreBug,
         │                     #   CodeTag, Shirt, LevelBars, SoundToggle, WakingUp, QuizStatus, QuestionCard,
         │                     #   CountUp, Avatar
-        └── pages/            # Home, Start (log in and sign up), Play, Quiz, Results,
+        └── pages/            # Home, Start (log in and sign up), PlayHome, Play (the picker), Quiz, Results,
                               #   Leaderboard, NotFound
 ```

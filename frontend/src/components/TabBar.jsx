@@ -1,5 +1,5 @@
-// The bottom tab bar: Play, Leaderboard and You. It's where a thumb reaches
-// on a phone. It's hidden on the log-in screens and during a quiz, so nothing
+// The bottom tab bar: Play, Table (the leaderboard) and You, on a dark bar
+// like the stats scoreboard. It's where a thumb reaches on a phone. It's hidden on the log-in screens and during a quiz, so nothing
 // distracts from the clock.
 import { motion } from "motion/react";
 import { startTransition, useState } from "react";
@@ -11,18 +11,20 @@ import { BottomSheet, Button, Icon } from "./ui.jsx";
 const HIDDEN_ON = [/^\/login$/, /^\/register$/, /^\/quiz\/\d+$/]; // a quiz, but not its results
 
 const TABS = [
-  { to: "/play", label: "Play", icon: "play", isActive: (path) => path === "/play" || path.startsWith("/quiz") },
-  { to: "/leaderboard", label: "Leaderboard", icon: "trophy", isActive: (path) => path === "/leaderboard" },
+  { to: "/play", label: "Play", icon: "ball", isActive: (path) => path.startsWith("/play") || path.startsWith("/quiz") },
+  { to: "/leaderboard", label: "Table", icon: "podium", isActive: (path) => path === "/leaderboard" },
 ];
 
-const tabClass = "press relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium";
+const tabClass =
+  "press relative flex flex-1 flex-col items-center gap-1 py-1.5 font-label text-[10px] tracking-[0.12em] uppercase transition-colors";
 
-// The highlight behind the current tab slides between tabs (see layoutId in ui.jsx).
-function ActiveHighlight() {
+// A coral line under the current tab. layoutId: Motion slides the same line
+// from the old tab to the new one, instead of making a new line.
+function ActiveLine() {
   return (
     <motion.span
-      layoutId="tab-highlight"
-      className="absolute inset-x-3 inset-y-0.5 rounded-2xl bg-teal-50"
+      layoutId="tab-line"
+      className="absolute -bottom-0.5 h-[3px] w-7 rounded-full bg-coral-500"
       transition={{ type: "spring", stiffness: 500, damping: 35 }}
     />
   );
@@ -51,7 +53,7 @@ export default function TabBar() {
   return (
     <>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40">
-        <div className="mx-auto flex max-w-md rounded-t-3xl bg-white px-3 pt-2 pb-3 shadow-[0_-4px_24px_rgb(29_77_82/0.08)]">
+        <div className="mx-auto flex max-w-md rounded-t-3xl bg-teal-900 px-3 pt-2.5 pb-3.5 shadow-[0_-4px_24px_rgb(16_44_47/0.25)]">
           {TABS.map((tab) => {
             const active = tab.isActive(pathname);
             return (
@@ -59,26 +61,26 @@ export default function TabBar() {
                 key={tab.to}
                 to={tab.to}
                 aria-current={active ? "page" : undefined}
-                className={`${tabClass} ${active ? "text-teal-700" : "text-muted"}`}
+                className={`${tabClass} ${active ? "text-white" : "text-white/55"}`}
               >
-                {active && <ActiveHighlight />}
-                <Icon name={tab.icon} className="relative h-6 w-6" />
-                <span className="relative">{tab.label}</span>
+                <Icon name={tab.icon} className="h-6 w-6" />
+                <span>{tab.label}</span>
+                {active && <ActiveLine />}
               </Link>
             );
           })}
 
           {user ? (
-            <button type="button" onClick={() => setSheetOpen(true)} className={`${tabClass} text-muted`}>
-              <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-coral-100 text-[10px] font-bold text-coral-700">
+            <button type="button" onClick={() => setSheetOpen(true)} className={`${tabClass} text-white/55`}>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-coral-100 font-sans text-[10px] font-bold tracking-normal text-coral-700">
                 {user.username.slice(0, 2).toUpperCase()}
               </span>
-              <span className="relative">You</span>
+              <span>You</span>
             </button>
           ) : (
-            <Link to="/login" className={`${tabClass} text-muted`}>
-              <Icon name="user" className="relative h-6 w-6" />
-              <span className="relative">Log in</span>
+            <Link to="/login" className={`${tabClass} text-white/55`}>
+              <Icon name="user" className="h-6 w-6" />
+              <span>Log in</span>
             </Link>
           )}
         </div>

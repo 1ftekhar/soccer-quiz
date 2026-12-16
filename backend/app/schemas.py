@@ -138,3 +138,34 @@ class LeaderboardEntry(BaseModel):
     score: int
     highest_level: str
     finished_at: datetime
+
+
+# --- Your own summary (the Play home page) --------------------------------------
+class RecentGame(BaseModel):
+    """One finished game, shown as a small score bug on the Play home page."""
+
+    quiz_id: int
+    # The category's tag: a club (if the game was about one team) or a league.
+    code: str | None
+    name: str
+    colour: str | None
+    secondary_colour: str | None
+    score: int
+    correct: int
+    wrong: int
+    # A quiz has no opponent, so the result compares right answers with wrong
+    # ones: W = more right, L = more wrong, D = level.
+    result: Literal["W", "D", "L"]
+    finished_at: datetime
+
+
+class MySummary(BaseModel):
+    """The numbers on the Play home page. Only finished timed games count."""
+
+    games: int
+    best_score: int | None  # None until you've finished a game
+    accuracy: int | None  # % of answers right, rounded; None with no answers
+    best_streak: int  # most right answers in a row, in any one game
+    overall_rank: int | None  # your place on the all-categories leaderboard
+    recent: list[RecentGame]  # newest first, at most RECENT_GAMES
+

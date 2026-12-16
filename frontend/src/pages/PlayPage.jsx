@@ -1,8 +1,8 @@
-// The home screen once you're logged in: a pitch header, then Leagues (a
-// list) or Teams (a grid of tiles). Picking one starts a quiz.
+// The picker, opened from the Play home page: a pitch header, then Leagues
+// (a list) or Teams (a grid of tiles). Picking one starts a quiz.
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
@@ -189,7 +189,17 @@ export default function PlayPage() {
     <section>
       <PitchHeader markings={view === "teams" ? "box" : "centre"}>
         <div className="flex items-center justify-between gap-3">
-          <ScoreBug segments={[{ label: `Hi ${user.username}` }, { label: "90s · ±1s", tone: "coral" }]} />
+          <div className="flex items-center gap-2">
+            {/* Back to the Play home page. */}
+            <Link
+              to="/play"
+              aria-label="Back"
+              className="press flex h-8 w-8 items-center justify-center rounded-full bg-white/15"
+            >
+              <Icon name="chevron" className="h-4 w-4 rotate-180" />
+            </Link>
+            <ScoreBug segments={[{ label: `Hi ${user.username}` }, { label: "90s · ±1s", tone: "coral" }]} />
+          </div>
           {/* The rules, opened in a bottom sheet. */}
           <motion.button
             type="button"
