@@ -33,17 +33,17 @@ const rise = {
 
 function Stat({ label, children }) {
   return (
-    <motion.div variants={rise} className="rounded-2xl border border-sand bg-white px-4 py-3">
+    <motion.div variants={rise} className="rounded-2xl border border-sand bg-white px-3.5 py-2">
       <dt className="font-label text-[11px] tracking-[0.16em] text-muted uppercase">{label}</dt>
-      <dd className="mt-1 flex h-8 items-center font-score text-[30px] leading-none tracking-wide">{children}</dd>
+      <dd className="mt-0.5 flex h-6 items-center font-score text-[24px] leading-none tracking-wide">{children}</dd>
     </motion.div>
   );
 }
 
-// Yellow cards, one per wrong answer (after 8, a number instead).
+// Yellow cards, one per wrong answer (after 6, a number instead, so they fit the tile).
 function Cards({ count }) {
   if (count === 0) return "0";
-  if (count > 8) {
+  if (count > 6) {
     return (
       <span className="flex items-center gap-2">
         <span className="inline-block h-6 w-4 rotate-6 rounded-[2px] bg-card" aria-hidden="true" />× {count}
@@ -142,9 +142,9 @@ export default function ResultsPage() {
 
   return (
     <motion.section variants={page} initial="hidden" animate="shown">
-      <PitchHeader markings="centre" className="pb-7">
+      <PitchHeader markings="centre" className="pb-5">
         <ScoreBug segments={[{ label: name ?? "Quiz" }, { label: "Full time", tone: "coral" }]} />
-        <motion.h1 variants={rise} className="mt-5 font-score text-[38px] leading-none tracking-wide">
+        <motion.h1 variants={rise} className="mt-3.5 font-score text-[32px] leading-none tracking-wide">
           {verdict(correct, answered)}
         </motion.h1>
 
@@ -152,13 +152,13 @@ export default function ResultsPage() {
         <motion.div
           variants={{ hidden: { opacity: 0, scale: 0.9 }, shown: { opacity: 1, scale: 1 } }}
           transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          className="mt-4 rounded-2xl bg-teal-900 px-4 pt-3 pb-3.5 text-center"
+          className="mt-3 rounded-2xl bg-teal-900 px-4 pt-2.5 pb-3 text-center"
         >
           <div className="flex justify-around font-label text-[11px] tracking-[0.2em] text-teal-100/70 uppercase">
             <span>You</span>
             <span>Quiz</span>
           </div>
-          <p className="flex items-center justify-center gap-5 font-score text-[72px] leading-[0.95]">
+          <p className="flex items-center justify-center gap-5 font-score text-[56px] leading-[0.95]">
             <span className="text-coral-500">
               <CountUp value={correct} from={0} duration={1} />
             </span>
@@ -173,12 +173,12 @@ export default function ResultsPage() {
         </motion.div>
       </PitchHeader>
 
-      <motion.h2 variants={rise} className="mt-6 font-label text-xs tracking-[0.2em] text-muted uppercase">
+      <motion.h2 variants={rise} className="mt-4 font-label text-xs tracking-[0.2em] text-muted uppercase">
         Match report
       </motion.h2>
 
       {/* Possession: the share of answers you got right. */}
-      <motion.div variants={rise} className="mt-3">
+      <motion.div variants={rise} className="mt-2">
         <div className="flex items-baseline justify-between">
           <span className="font-score text-2xl tracking-wide">{accuracy}%</span>
           <span className="font-label text-[11px] tracking-[0.16em] text-muted uppercase">Possession</span>
@@ -194,7 +194,7 @@ export default function ResultsPage() {
         </div>
       </motion.div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-2.5">
+      <dl className="mt-3 grid grid-cols-2 gap-2">
         <Stat label="Points">
           <CountUp value={quiz.score} from={0} duration={1.2} />
         </Stat>
@@ -207,17 +207,17 @@ export default function ResultsPage() {
         <Stat label="Best streak">{quiz.best_streak}</Stat>
       </dl>
 
-      <motion.div variants={rise} className="mt-6 space-y-3">
+      <motion.div variants={rise} className="mt-4 space-y-2.5">
         {restartError && (
           <p role="alert" className="rounded-2xl bg-coral-100 p-3 text-sm text-coral-700">
             {restartError}
           </p>
         )}
-        <Button onClick={playAgain} disabled={restarting}>
+        <Button onClick={playAgain} disabled={restarting} className="py-2.5!">
           {restarting ? "Kicking off…" : "Play again"}
         </Button>
         {/* Opens the leaderboard for the category just played. */}
-        <Button variant="outline" onClick={() => navigate(leaderboardLink)}>
+        <Button variant="outline" onClick={() => navigate(leaderboardLink)} className="py-2.5!">
           See the leaderboard
         </Button>
       </motion.div>
