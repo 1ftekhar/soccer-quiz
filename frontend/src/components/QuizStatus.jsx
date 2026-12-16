@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { formatClock } from "../useCountdown.js";
 import CountUp from "./CountUp.jsx";
 import LevelBars from "./LevelBars.jsx";
+import SoundToggle from "./SoundToggle.jsx";
 import PitchHeader from "./PitchHeader.jsx";
 import ScoreBug from "./ScoreBug.jsx";
 import { Icon } from "./ui.jsx";
@@ -128,6 +129,7 @@ export default function QuizStatus({ quiz, categoryName, questionNumber, msLeft,
         ) : (
           <span className="font-label text-[11px] tracking-[0.14em] text-muted uppercase">Top level</span>
         )}
+        <SoundToggle className="ml-auto" />
       </div>
     </>
   );

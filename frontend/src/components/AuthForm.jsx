@@ -21,6 +21,28 @@ const rise = {
   shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } },
 };
 
+// The logo's entrance, as keyframes: it comes in from off the left edge of
+// the screen, bouncing as it rolls to the middle.
+// x: how far left of centre it is (it slows down as it arrives: easeOut).
+// y: how high it is (0 = on the pitch). times: when each y keyframe is
+// reached (0 = start, 1 = end); ease: falling speeds up (easeIn), rising
+// slows down (easeOut), like a real bounce.
+const DROP = {
+  duration: 1.4,
+  x: -320,
+  y: [-110, 0, -64, 0, -22, 0, -6, 0],
+  times: [0, 0.42, 0.58, 0.72, 0.82, 0.9, 0.95, 1],
+  ease: ["easeIn", "easeOut", "easeIn", "easeOut", "easeIn", "easeOut", "easeIn"],
+  // The shadow: wide and dark when the ball is down, smaller while it's up.
+  shadow: [0.45, 1, 0.55, 1, 0.8, 1, 0.95, 1],
+};
+
+// The name and tagline wait until the ball has landed.
+const riseAfterDrop = {
+  hidden: { opacity: 0, y: 14 },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1], delay: 0.55 } },
+};
+
 export default function AuthForm({ title, subtitle, submitLabel, onSubmit, footer, validate = false }) {
   // "Controlled inputs": React state holds what's typed, and the inputs show it.
   const [username, setUsername] = useState("");
@@ -50,18 +72,39 @@ export default function AuthForm({ title, subtitle, submitLabel, onSubmit, foote
 
   return (
     <motion.section variants={screen} initial="hidden" animate="shown">
-      <PitchHeader markings="centre" className="pt-12 pb-9">
+      <PitchHeader markings="centre" logo={false} className="pt-12 pb-9">
         <div className="flex flex-col items-center text-center">
-          <motion.div
-            variants={{ hidden: { opacity: 0, y: -40 }, shown: { opacity: 1, y: 0 } }}
-            transition={{ type: "spring", stiffness: 300, damping: 11 }}
-          >
-            <Logo size={92} animated />
-          </motion.div>
-          <motion.p variants={rise} className="mt-4 font-score text-[52px] leading-none tracking-wide">
+          {/* The logo comes in from the left like a ball: it bounces three times
+              (each lower) and spins forwards as it rolls to the middle. Its
+              shadow on the pitch follows it, growing as the ball comes down. */}
+          <div className="relative">
+            <motion.div
+              initial={{ x: DROP.x, y: DROP.y[0], rotate: -540 }}
+              animate={{ x: 0, y: DROP.y, rotate: 0 }}
+              transition={{
+                x: { duration: DROP.duration * 0.9, ease: "easeOut" },
+                y: { duration: DROP.duration, times: DROP.times, ease: DROP.ease },
+                rotate: { duration: DROP.duration * 0.9, ease: "easeOut" },
+              }}
+              className="relative z-10"
+            >
+              <Logo size={92} animated />
+            </motion.div>
+            <motion.span
+              aria-hidden="true"
+              initial={{ x: DROP.x, scaleX: DROP.shadow[0], opacity: 0 }}
+              animate={{ x: 0, scaleX: DROP.shadow, opacity: DROP.shadow.map((x) => x * 0.35) }}
+              transition={{
+                x: { duration: DROP.duration * 0.9, ease: "easeOut" },
+                default: { duration: DROP.duration, times: DROP.times, ease: DROP.ease },
+              }}
+              className="absolute -bottom-2 left-1/2 -ml-9 h-3 w-18 rounded-[50%] bg-black blur-[3px]"
+            />
+          </div>
+          <motion.p variants={riseAfterDrop} className="mt-4 font-score text-[52px] leading-none tracking-wide">
             {APP_NAME}
           </motion.p>
-          <motion.p variants={rise} className="mt-1 font-label text-xs tracking-[0.3em] text-coral-400 uppercase">
+          <motion.p variants={riseAfterDrop} className="mt-1 font-label text-xs tracking-[0.3em] text-coral-400 uppercase">
             {TAGLINE}
           </motion.p>
         </div>

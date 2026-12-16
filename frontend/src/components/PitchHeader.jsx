@@ -1,7 +1,10 @@
 // The top of a "matchday" screen: a teal pitch with mown stripes and faint
-// white pitch lines, full width. Whatever you put inside sits on the pitch.
+// white pitch lines, full width, with the small animated Extra Time logo in
+// the top-right corner. Whatever you put inside sits on the pitch.
 //
 // Everything is CSS and one small SVG: no image files to download.
+
+import Logo from "./Logo.jsx";
 
 // Which pitch lines to draw. Each screen picks one, so they don't all look alike.
 const MARKINGS = {
@@ -22,7 +25,8 @@ const MARKINGS = {
   ),
 };
 
-export default function PitchHeader({ markings = "centre", className = "", children }) {
+// logo={false} leaves the corner logo out (the log-in screen has a big one instead).
+export default function PitchHeader({ markings = "centre", logo = true, className = "", children }) {
   return (
     <header
       // -mx-5 -mt-8: stretch past the page's padding, to the screen's edges.
@@ -46,7 +50,14 @@ export default function PitchHeader({ markings = "centre", className = "", child
       >
         {MARKINGS[markings]}
       </svg>
-      <div className="relative">{children}</div>
+      {logo && (
+        // Decorative here: the app's name is already in the browser tab.
+        <div aria-hidden="true" className="absolute top-2.5 right-3.5">
+          <Logo size={50} animated />
+        </div>
+      )}
+      {/* The first row (score bug, buttons) stops short of the logo's corner. */}
+      <div className={`relative ${logo ? "[&>*:first-child]:pr-14" : ""}`}>{children}</div>
     </header>
   );
 }

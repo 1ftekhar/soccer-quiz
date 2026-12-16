@@ -37,7 +37,7 @@ function Option({ letter, text, state, disabled, onClick }) {
       // A wrong answer shakes: x moves through these positions in 0.4 s.
       animate={{ x: state === "wrong" ? [0, -8, 8, -6, 6, 0] : 0 }}
       transition={{ duration: 0.4 }}
-      className={`relative flex min-h-14 w-full items-center gap-3.5 overflow-hidden rounded-2xl border bg-white py-3 pr-3 pl-4 text-left transition-opacity ${
+      className={`relative flex min-h-16 w-full items-center gap-3.5 overflow-hidden rounded-2xl border bg-white py-3.5 pr-3 pl-4 text-left transition-opacity ${
         state === "faded" ? "opacity-45" : ""
       } ${fill ? "border-transparent text-white" : "border-sand enabled:hover:border-teal-100"}`}
     >
@@ -93,9 +93,11 @@ function Option({ letter, text, state, disabled, onClick }) {
 
 export default function QuestionCard({ question, chosen, result, submitting, onAnswer }) {
   return (
-    <div>
-      <h2 className="font-serif text-[29px] leading-[1.18] font-semibold tracking-[-0.01em]">{question.text}</h2>
-      <ul className="mt-5 space-y-2.5">
+    // The question at the top, the answers pushed down to the bottom of the
+    // screen (mt-auto), where a thumb can reach them.
+    <div className="flex flex-1 flex-col">
+      <h2 className="font-serif text-[clamp(23px,3.6dvh,29px)] leading-[1.18] font-semibold tracking-[-0.01em]">{question.text}</h2>
+      <ul className="mt-auto space-y-3 pt-5">
         {Object.entries(question.options).map(([letter, text]) => (
           <li key={letter}>
             <Option

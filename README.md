@@ -31,6 +31,9 @@ well you're doing (three right in a row and they get harder; one wrong and they 
   pitch, filters by league and club, and **your own position pinned** even when you're
   outside the top 20
 - **A matchday look:** every screen has a striped pitch header with a TV-style score bug
+- **Match sounds:** a kick-off whistle, a crowd roar for a goal, a buzz for a yellow card,
+  ticks for the last five seconds and the final whistle, with a mute button. They work on
+  iPhone too, and follow the phone's silent switch
 - **Animated everywhere:** every tap gives feedback, pages slide in and numbers count up.
   All of it switches off for players who turn on "Reduce motion"
 - Built mobile-first, with a bottom tab bar within thumb reach
@@ -222,6 +225,12 @@ leagues, and a mix of difficulties for each club.
     **as it leaves** the screen (`AnimatePresence`), highlights that glide between items
     (`layoutId`), lists that appear one row at a time (`staggerChildren`), and numbers that
     count up.
+- **Sound** ([`sound.js`](frontend/src/sound.js)) is generated with the **Web Audio API**:
+  oscillators for the whistles and chimes, filtered random noise for the crowd. There are no
+  audio files to download or license. Phones only allow sound after a tap, so the first tap
+  anywhere "unlocks" it. On an iPhone, Web Audio follows the silent switch, so the game is
+  quiet in silent mode, like other apps. The mute choice is saved on the device. There's no
+  vibration: no iPhone browser supports the Vibration API.
 - **Reduced motion is respected.** If a device has "Reduce motion" turned on, Motion skips its
   animations (`MotionConfig reducedMotion="user"`) and a CSS media query does the same for the
   CSS ones: everything still works, it just changes instantly.
@@ -483,10 +492,11 @@ automatically. Player accounts and scores would be lost; a paid database keeps t
         ├── AuthContext.jsx   # who is logged in, shared with every page
         ├── index.css         # Tailwind theme (colours, fonts) and CSS animations
         ├── useCountdown.js   # the ticking clock shown during a quiz
+        ├── sound.js          # match sounds, generated with the Web Audio API
         ├── categories.js     # finds a category's name in the /categories list
         ├── components/       # ui.jsx (Button, TextField, toggle, sheet), TabBar, Logo,
         │                     #   AuthForm, ProtectedRoute, PitchHeader, ScoreBug,
-        │                     #   CodeTag, Shirt, LevelBars, QuizStatus, QuestionCard,
+        │                     #   CodeTag, Shirt, LevelBars, SoundToggle, QuizStatus, QuestionCard,
         │                     #   CountUp, Avatar
         └── pages/            # Home, Login, Register, Play, Quiz, Results,
                               #   Leaderboard, NotFound

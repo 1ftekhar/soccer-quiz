@@ -10,11 +10,12 @@
 // All the rules run on the server, including the clock. This page shows the
 // countdown and moves to the results when it reaches zero.
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api.js";
 import { categoryName } from "../categories.js";
+import { sounds } from "../sound.js";
 import QuestionCard from "../components/QuestionCard.jsx";
 import QuizStatus from "../components/QuizStatus.jsx";
 import { BottomSheet, Button } from "../components/ui.jsx";
@@ -56,6 +57,8 @@ export default function QuizPage() {
           setQuiz(summary);
           setEndsAt(endsAtFrom(summary.time_left_ms));
           setQuestion(current);
+          // A brand-new quiz starts with the referee's whistle (not after a refresh).
+          if (summary.questions_answered === 0) sounds.kickOff();
         }
       } catch (err) {
         // 409: time ran out while the page was closed.
@@ -74,11 +77,24 @@ export default function QuizPage() {
 
   const msLeft = useCountdown(endsAt);
 
+  // The final whistle, then the results.
+  const fullTime = useCallback(() => {
+    sounds.fullTime();
+    navigate(`/quiz/${quizId}/results`);
+  }, [quizId, navigate]);
+
   // Time's up: go to the results. Loading them also tells the server to
   // close the quiz, if no answer has done so already.
   useEffect(() => {
-    if (msLeft === 0) navigate(`/quiz/${quizId}/results`);
-  }, [msLeft, quizId, navigate]);
+    if (msLeft === 0) fullTime();
+  }, [msLeft, fullTime]);
+
+  // A tick for each of the last five seconds. secondsLeft only changes once a
+  // second, so this runs once per second, not on every redraw of the clock.
+  const secondsLeft = msLeft === null ? null : Math.ceil(msLeft / 1000);
+  useEffect(() => {
+    if (secondsLeft !== null && secondsLeft >= 1 && secondsLeft <= 5) sounds.tick();
+  }, [secondsLeft]);
 
   async function handleAnswer(letter) {
     setChosen(letter);
@@ -90,11 +106,14 @@ export default function QuizPage() {
       });
       setResult(reply);
       setQuiz(reply.quiz);
+      if (!reply.is_correct) sounds.yellowCard();
+      else if (reply.level_change === "up") sounds.levelUp();
+      else sounds.goal();
       setEndsAt(endsAtFrom(reply.quiz.time_left_ms)); // the clock moved +1 s or -1 s
     } catch (err) {
       // 409 "Time is up": the answer arrived too late to count.
       if (err.status === 409) {
-        navigate(`/quiz/${quizId}/results`);
+        fullTime();
         return;
       }
       setError(err.message);
@@ -111,7 +130,7 @@ export default function QuizPage() {
     const timer = setTimeout(
       () => {
         if (result.next_question === null) {
-          navigate(`/quiz/${quizId}/results`);
+          fullTime();
           return;
         }
         setQuestion(result.next_question);
@@ -122,7 +141,7 @@ export default function QuizPage() {
     );
     // Cleanup: if the page closes during the pause, don't move on.
     return () => clearTimeout(timer);
-  }, [result, quizId, navigate]);
+  }, [result, fullTime]);
 
   if (error) {
     return (
@@ -156,7 +175,9 @@ export default function QuizPage() {
   const questionNumber = result ? quiz.questions_answered : quiz.questions_answered + 1;
 
   return (
-    <section>
+    // The quiz fills the screen. The tab bar is hidden here, so -mb-28 gives
+    // back most of the room the page keeps for it at the bottom.
+    <section className="-mb-28 flex min-h-[calc(100dvh-3rem)] flex-col pb-3">
       <QuizStatus
         quiz={quiz}
         categoryName={name}
@@ -170,7 +191,7 @@ export default function QuizPage() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={question.id}
-          className="mt-3"
+          className="mt-3 flex flex-1 flex-col"
           initial={{ opacity: 0, x: 40 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -40 }}

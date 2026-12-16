@@ -7,6 +7,13 @@ import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
 import "./index.css";
+import { unlockAudio } from "./sound.js";
+
+// Phones only allow sound after a tap, so the first taps "unlock" it.
+// (Both events: iPhones count a finished touch, other devices a pointer press.)
+for (const event of ["touchend", "pointerdown"]) {
+  document.addEventListener(event, unlockAudio, { passive: true });
+}
 
 createRoot(document.getElementById("root")).render(
   // StrictMode: extra checks during development only (it runs effects twice
