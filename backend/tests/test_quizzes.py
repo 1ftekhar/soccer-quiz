@@ -107,6 +107,22 @@ def test_team_quiz_only_asks_about_that_team(client, seeded, auth_headers):
     assert seeded.get(Question, body["question"]["id"]).team_id == arsenal
 
 
+def test_league_quiz_only_asks_league_wide_questions(client, seeded, auth_headers, clock):
+    """A league quiz covers the whole league, not just the clubs with their own category."""
+    quiz = start(client, auth_headers, league_id(seeded)).json()
+    question_id = quiz["question"]["id"]
+    for _ in range(15):
+        assert seeded.get(Question, question_id).team_id is None
+        answer = client.post(
+            f"/quizzes/{quiz['quiz']['id']}/answer",
+            json={"question_id": question_id, "chosen_option": "A"},
+            headers=auth_headers,
+        ).json()
+        if answer["next_question"] is None:
+            break
+        question_id = answer["next_question"]["id"]
+
+
 def test_start_requires_login(client, seeded):
     response = client.post("/quizzes", json={"league_id": league_id(seeded)})
 

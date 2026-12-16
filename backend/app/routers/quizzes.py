@@ -49,10 +49,17 @@ TIME_UP = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Time is up
 # Helpers
 # =============================================================================
 def category_filter(league_id: int, team_id: int | None) -> ColumnElement[bool]:
-    """The WHERE condition for "active questions in this category"."""
+    """The WHERE condition for "active questions in this category".
+
+    A team quiz uses that team's questions. A league quiz uses only the
+    league-wide questions (team_id is NULL), so it covers the whole league,
+    not just the handful of clubs that have their own category.
+    """
     condition = (Question.league_id == league_id) & Question.is_active
     if team_id is not None:
         condition &= Question.team_id == team_id
+    else:
+        condition &= Question.team_id.is_(None)
     return condition
 
 

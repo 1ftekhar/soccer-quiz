@@ -23,8 +23,11 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
 - Pick **Leagues or Teams**: a whole league (Premier League, La Liga, Bundesliga, Serie A,
   Ligue 1) or one of 18 clubs
-- **979 questions**, at least 40 per league and per club (most have exactly 40), each one
-  fact-checked against Wikipedia
+- **1,209 questions**, about 50 per league and per club, each one fact-checked against
+  Wikipedia. Every category has 10 **super-easy** ones about football since 2009 (famous
+  finals, title winners, big transfers), so newer fans get a good start
+- A **league quiz covers the whole league:** it uses league-wide questions only, not the
+  questions written for the clubs that have their own category
 - **Adaptive difficulty** across easy, medium and hard, with points to match
 - **Timed quizzes:** 90 seconds to answer as many as you can; a right answer adds a second,
   a wrong one takes a second away. A right answer scores a **GOAL!**, a wrong one gets a
@@ -34,7 +37,8 @@ well you're doing (three right in a row and they get harder; one wrong and they 
   **Quick play**, which starts a random league or club), and your last four games as score bugs
 - A **full-time** results screen: a scoreboard (right answers against wrong ones) and a
   match report with possession, points, top level, cards and best streak
-- A leaderboard of each player's best score per category: the **top 3 as shirts** on the
+- A leaderboard (the **Table**) of each player's best score per category, with the
+  **highest level** they reached (easy, medium or hard): the **top 3 as shirts** on the
   pitch, filters by league and club, and **your own position pinned** even when you're
   outside the top 20
 - **A matchday look:** every screen has a striped pitch header with a TV-style score bug,
@@ -66,7 +70,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 233 tests against a real PostgreSQL test database |
+| Tests     | pytest: 234 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -211,6 +215,10 @@ The rules for writing questions are at the top of
   reworded when sources disagreed (for example, two pages giving different founding years),
   or when a wrong option could also be argued correct.
 
+**A league quiz uses only league-wide questions** (`team_id` is empty). Otherwise most of a
+"Premier League" quiz would really be about the seven clubs that have their own category,
+not the whole league. A test plays a league quiz and checks it never gets a club question.
+
 Tests check every file: four distinct options, the answer among them, unique texts across all
 leagues, and a mix of difficulties for each club.
 
@@ -343,7 +351,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-233 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+234 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast

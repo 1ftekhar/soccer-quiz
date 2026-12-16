@@ -58,7 +58,7 @@ class LeagueOut(BaseModel):
     short_name: str | None  # its tag on screen, e.g. "ENG"
     colour: str | None
     secondary_colour: str | None
-    question_count: int  # a league quiz uses all its questions, its clubs' included
+    question_count: int  # league-wide questions only: a league quiz doesn't use its clubs'
     playable: bool
     teams: list[TeamOut]
 

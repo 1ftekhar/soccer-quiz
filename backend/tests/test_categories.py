@@ -78,7 +78,8 @@ def test_seeded_counts_match_the_league_files(client, db):
 
     for data in LEAGUES:
         league = leagues[data.LEAGUE["name"]]
-        assert league["question_count"] == len(data.QUESTIONS)  # a league quiz uses its clubs' questions too
+        # A league quiz uses only the league-wide questions, not its clubs'.
+        assert league["question_count"] == sum(1 for q in data.QUESTIONS if q["team"] is None)
         assert league["playable"] == (len(data.QUESTIONS) >= MIN_QUESTIONS_TO_PLAY)
         for team in league["teams"]:
             expected = sum(1 for item in data.QUESTIONS if item["team"] == team["name"])

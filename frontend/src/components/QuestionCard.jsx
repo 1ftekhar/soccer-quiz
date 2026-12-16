@@ -93,11 +93,10 @@ function Option({ letter, text, state, disabled, onClick }) {
 
 export default function QuestionCard({ question, chosen, result, submitting, onAnswer }) {
   return (
-    // The question at the top, the answers pushed down to the bottom of the
-    // screen (mt-auto), where a thumb can reach them.
+    // The question, with the answers straight underneath it.
     <div className="flex flex-1 flex-col">
       <h2 className="font-serif text-[clamp(23px,3.6dvh,29px)] leading-[1.18] font-semibold tracking-[-0.01em]">{question.text}</h2>
-      <ul className="mt-auto space-y-3 pt-5">
+      <ul className="mt-7 space-y-3">
         {Object.entries(question.options).map(([letter, text]) => (
           <li key={letter}>
             <Option

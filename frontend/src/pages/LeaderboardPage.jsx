@@ -15,6 +15,7 @@ import { useAuth } from "../AuthContext.jsx";
 import Avatar from "../components/Avatar.jsx";
 import CodeTag from "../components/CodeTag.jsx";
 import CountUp from "../components/CountUp.jsx";
+import LevelPill from "../components/LevelPill.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
 import Shirt from "../components/Shirt.jsx";
@@ -77,6 +78,7 @@ function TopThree({ entries, myName, myRowRef }) {
             <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[30px]" : "text-[24px]"}`}>
               <CountUp value={entry.score} from={0} duration={1} />
             </span>
+            <LevelPill level={entry.highest_level} className="mt-1" />
           </motion.li>
         );
       })}
@@ -84,17 +86,22 @@ function TopThree({ entries, myName, myRowRef }) {
   );
 }
 
-// ---- One row of the team sheet ----------------------------------------------------------
+// ---- One row of the table: a white card (your own row in teal) ---------------------------
 function Row({ entry, highlight = false }) {
   return (
-    <div className={`flex items-center gap-3 px-4 py-2.5 ${highlight ? "bg-coral-100" : ""}`}>
+    <div
+      className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2 ${
+        highlight ? "border-teal-700 bg-teal-700 text-white" : "border-sand bg-white"
+      }`}
+    >
       <span className="w-6 text-center font-score text-lg leading-none">{entry.rank}</span>
       <Avatar username={entry.username} size={30} />
       <span className="min-w-0 flex-1 truncate font-label text-sm tracking-wide uppercase">
         {entry.username}
-        {highlight && <span className="ml-1.5 text-[11px] text-coral-700">You</span>}
+        {highlight && <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>}
       </span>
-      <span className="font-score text-xl leading-none tracking-wide">{entry.score}</span>
+      <LevelPill level={entry.highest_level} />
+      <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{entry.score}</span>
     </div>
   );
 }
@@ -266,7 +273,7 @@ export default function LeaderboardPage() {
     // Extra room at the bottom when your row is pinned above the tab bar.
     <section className={me ? "pb-16" : undefined}>
       <PitchHeader markings="centre" className="min-h-60 pb-5">
-        <ScoreBug segments={[{ label: "Leaderboard" }, { label: boardName, tone: "coral" }]} />
+        <ScoreBug segments={[{ label: "Table" }, { label: boardName, tone: "coral" }]} />
         {/* A new key per category replays the shirts' entrance when it changes. */}
         {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} />}
         {entries === null && !error && (
@@ -317,7 +324,7 @@ export default function LeaderboardPage() {
           variants={list}
           initial="hidden"
           animate="shown"
-          className="mt-4 divide-y divide-sand/70 overflow-hidden rounded-3xl border border-sand bg-white"
+          className="mt-4 space-y-2"
         >
           {rest.map((entry) => (
             <motion.li key={entry.rank} variants={rise} ref={entry.username === myName ? myRowRef : undefined}>
@@ -345,7 +352,8 @@ export default function LeaderboardPage() {
                 {me.username}
                 <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>
               </span>
-              <span className="font-score text-xl leading-none tracking-wide">{me.score}</span>
+              <LevelPill level={me.highest_level} />
+              <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{me.score}</span>
             </div>
           </motion.div>
         )}

@@ -12,10 +12,10 @@ from app.schemas import LeagueOut, TeamOut
 router = APIRouter(prefix="/categories", tags=["categories"])
 
 
-def count_questions_by(db: DbSession, column) -> dict[int, int]:
+def count_questions_by(db: DbSession, column, *extra) -> dict[int, int]:
     """Active questions per league (or per team), in ONE grouped query: {id: count}."""
     rows = db.execute(
-        select(column, func.count()).where(Question.is_active, column.is_not(None)).group_by(column)
+        select(column, func.count()).where(Question.is_active, column.is_not(None), *extra).group_by(column)
     )
     return dict(rows.all())
 
@@ -36,7 +36,8 @@ def list_categories(db: DbSession) -> list[LeagueOut]:
         .options(selectinload(League.teams))
         .order_by(League.position, League.name)
     ).all()
-    per_league = count_questions_by(db, Question.league_id)
+    # A league quiz uses only league-wide questions (see quizzes.category_filter).
+    per_league = count_questions_by(db, Question.league_id, Question.team_id.is_(None))
     per_team = count_questions_by(db, Question.team_id)
 
     return [

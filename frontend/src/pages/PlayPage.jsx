@@ -5,16 +5,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
-import { useAuth } from "../AuthContext.jsx";
-import CodeTag from "../components/CodeTag.jsx";
+import CodeTag, { accentOf, tintStyle } from "../components/CodeTag.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
-import { BottomSheet, Button, Icon, SegmentedToggle } from "../components/ui.jsx";
+import { BottomSheet, Button, Icon } from "../components/ui.jsx";
 
-const VIEWS = [
-  { value: "leagues", label: "Leagues" },
-  { value: "teams", label: "Teams" },
-];
 
 const RULES = [
   ["clock", "You start with 90 seconds. Answer as many questions as you can."],
@@ -44,7 +39,7 @@ function Soon() {
   return <span className="font-label text-[11px] tracking-[0.12em] text-muted uppercase">Soon</span>;
 }
 
-// Leagues: one white "team sheet" card, a row per league.
+// Leagues: one card per league, tinted in its own (flag) colours.
 function LeagueList({ leagues, busy, startingKey, onStart }) {
   return (
     <motion.ul
@@ -52,7 +47,7 @@ function LeagueList({ leagues, busy, startingKey, onStart }) {
       initial="hidden"
       animate="shown"
       exit={{ opacity: 0, y: -8 }}
-      className="divide-y divide-sand/70 overflow-hidden rounded-3xl border border-sand bg-white"
+      className="space-y-2.5"
     >
       {leagues.map((league) => {
         const key = `league-${league.id}`;
@@ -62,17 +57,16 @@ function LeagueList({ leagues, busy, startingKey, onStart }) {
               type="button"
               {...tapProps(league.playable, busy)}
               onClick={() => onStart(key, league.id)}
-              className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${
-                startingKey === key ? "bg-coral-100" : "enabled:hover:bg-teal-50/60"
+              style={tintStyle(league.colour, league.secondary_colour)}
+              className={`flex h-[60px] w-full items-center gap-3.5 rounded-2xl border pr-4 pl-2.5 text-left transition-shadow ${
+                startingKey === key ? "ring-2 ring-coral-500" : ""
               } ${league.playable ? "" : "opacity-50"}`}
             >
               <CodeTag code={league.short_name} colour={league.colour} trim={league.secondary_colour} />
-              <span className="min-w-0 flex-1 font-label text-[15px] font-medium tracking-wide uppercase">
-                {league.name}
-              </span>
+              <span className="min-w-0 flex-1 font-score text-[19px] tracking-wide uppercase">{league.name}</span>
               {league.playable ? (
-                <span className="flex items-center gap-0.5 font-score text-base tracking-wider text-coral-500">
-                  Play <Icon name="chevron" className="h-4 w-4 text-muted" />
+                <span style={{ color: accentOf(league.colour, league.secondary_colour) }}>
+                  <Icon name="chevron" className="h-5 w-5" />
                 </span>
               ) : (
                 <Soon />
@@ -85,7 +79,7 @@ function LeagueList({ leagues, busy, startingKey, onStart }) {
   );
 }
 
-// Teams: grouped under each league, two white tiles to a row.
+// Teams: grouped under each league, two tiles to a row, each tinted in its club's colours.
 function TeamGrid({ leagues, busy, startingKey, onStart }) {
   return (
     <motion.div variants={list} initial="hidden" animate="shown" exit={{ opacity: 0, y: -8 }} className="space-y-5">
@@ -103,13 +97,14 @@ function TeamGrid({ leagues, busy, startingKey, onStart }) {
                     type="button"
                     {...tapProps(team.playable, busy)}
                     onClick={() => onStart(key, league.id, team.id)}
-                    className={`flex h-full min-h-16 w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left transition-colors ${
-                      startingKey === key ? "border-coral-500" : "border-sand enabled:hover:border-teal-100"
+                    style={tintStyle(team.colour, team.secondary_colour)}
+                    className={`flex h-full min-h-16 w-full items-center gap-3 rounded-2xl border p-3 text-left ${
+                      startingKey === key ? "ring-2 ring-coral-500" : ""
                     } ${team.playable ? "" : "opacity-50"}`}
                   >
                     <CodeTag code={team.short_name} colour={team.colour} trim={team.secondary_colour} />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-label text-[13px] leading-tight font-medium tracking-wide uppercase">
+                      <span className="block font-score text-[14px] leading-tight tracking-wide uppercase">
                         {team.name}
                       </span>
                       {!team.playable && <Soon />}
@@ -137,16 +132,16 @@ function LoadingCards() {
 }
 
 export default function PlayPage() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [leagues, setLeagues] = useState(null); // null = still loading
   const [error, setError] = useState(null);
   const [startingKey, setStartingKey] = useState(null); // which card is starting a quiz
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  // Leagues or Teams lives in the URL (?view=teams), like the leaderboard's
-  // filter: Back returns to the same view after a quiz.
-  const [searchParams, setSearchParams] = useSearchParams();
+  // League quiz or Team quiz, chosen on the Play home page, lives in the URL
+  // (?view=teams): Back returns to the same list after a quiz. There's no
+  // switch here, so each list shows only its own kind of category.
+  const [searchParams] = useSearchParams();
   const view = searchParams.get("view") === "teams" ? "teams" : "leagues";
 
   useEffect(() => {
@@ -162,11 +157,6 @@ export default function PlayPage() {
       ignore = true;
     };
   }, []);
-
-  function changeView(next) {
-    // replace: switching the toggle shouldn't fill up the Back button's history.
-    setSearchParams(next === "teams" ? { view: "teams" } : {}, { replace: true });
-  }
 
   async function startQuiz(key, leagueId, teamId = null) {
     setStartingKey(key);
@@ -198,19 +188,22 @@ export default function PlayPage() {
             >
               <Icon name="chevron" className="h-4 w-4 rotate-180" />
             </Link>
-            <ScoreBug segments={[{ label: `Hi ${user.username}` }, { label: "90s · ±1s", tone: "coral" }]} />
+            <ScoreBug
+              segments={[{ label: view === "teams" ? "Team quiz" : "League quiz" }, { label: "90s · ±1s", tone: "coral" }]}
+            />
           </div>
           {/* The rules, opened in a bottom sheet. */}
           <motion.button
             type="button"
             onClick={() => setRulesOpen(true)}
             whileTap={{ scale: 0.92 }}
-            className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 font-label text-xs tracking-wider uppercase"
+            aria-label="How to play"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15"
           >
-            <Icon name="info" className="h-3.5 w-3.5" /> Rules
+            <Icon name="info" className="h-4 w-4" />
           </motion.button>
         </div>
-        {/* The heading changes with the toggle; the new one slides in. */}
+        {/* The heading: which list this is. */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.h1
             key={view}
@@ -224,10 +217,6 @@ export default function PlayPage() {
           </motion.h1>
         </AnimatePresence>
       </PitchHeader>
-
-      <div className="mt-5">
-        <SegmentedToggle id="play-view" options={VIEWS} value={view} onChange={changeView} />
-      </div>
 
       {error && (
         <p role="alert" className="mt-5 rounded-2xl bg-coral-100 p-3 text-sm text-coral-700">

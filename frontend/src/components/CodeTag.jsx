@@ -9,6 +9,19 @@ export function isLight(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6;
 }
 
+// A soft tint of a category's colour, for its card or tile: the main colour,
+// or the trim when the main one is too light to show (like England's white).
+function hexToRgb(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+}
+export function accentOf(colour = "#1D4D52", trim = "#1D4D52") {
+  return isLight(colour) ? trim : colour;
+}
+export function tintStyle(colour, trim) {
+  const rgb = hexToRgb(accentOf(colour, trim));
+  return { background: `rgb(${rgb} / 0.1)`, borderColor: `rgb(${rgb} / 0.22)` };
+}
+
 export default function CodeTag({ code, colour = "#1D4D52", trim = "#FFFFFF", className = "" }) {
   const light = isLight(colour);
   return (
