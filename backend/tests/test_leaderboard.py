@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import League, Question, QuizSession, Team, User
+from app.quiz_engine import shown_letter
 
 START = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -84,7 +85,10 @@ def test_entry_shape_reveals_nothing_private(client, seeded, ids):
 
     entry = board(client)[0]
 
-    assert set(entry) == {"rank", "username", "score", "highest_level", "finished_at"}
+    assert set(entry) == {
+        "rank", "username", "score", "highest_level", "finished_at",
+        "code", "category", "colour", "secondary_colour",
+    }
     assert entry["highest_level"] == "hard"
 
 
@@ -168,6 +172,28 @@ def mixed_quizzes(seeded, ids):
 
 def test_no_filter_includes_every_category(client, ids, mixed_quizzes):
     assert names(board(client)) == ["sam", "alex", "jo"]
+
+
+def test_each_entry_names_the_category_its_score_came_from(client, seeded, ids, mixed_quizzes):
+    by_name = {entry["username"]: entry for entry in board(client)}
+    arsenal = seeded.get(Team, ids["arsenal"])
+    league = seeded.get(League, ids["league"])
+
+    # A team quiz is tagged with its club...
+    assert (by_name["sam"]["code"], by_name["sam"]["category"]) == (arsenal.short_name, "Arsenal")
+    assert by_name["sam"]["colour"] == arsenal.colour
+    # ...and a whole-league quiz with its league.
+    assert (by_name["alex"]["code"], by_name["alex"]["category"]) == (league.short_name, league.name)
+    assert by_name["jo"]["category"] == "Liverpool"
+
+
+def test_my_position_names_my_category_too(client, seeded, ids, me):
+    headers, user = me
+    make_quiz(seeded, user, ids["league"], 12, team_id=ids["liverpool"])
+
+    mine = my_position(client, headers)
+
+    assert mine["category"] == "Liverpool"
 
 
 def test_team_filter(client, ids, mixed_quizzes):
@@ -272,7 +298,7 @@ def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded
     quiz_id, question = body["quiz"]["id"], body["question"]
 
     for _ in range(10):
-        right = seeded.get(Question, question["id"]).correct_option
+        right = shown_letter(quiz_id, question["id"], seeded.get(Question, question["id"]).correct_option)
         reply = client.post(
             f"/quizzes/{quiz_id}/answer",
             json={"question_id": question["id"], "chosen_option": right},
@@ -291,5 +317,9 @@ def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded
             "score": 21,
             "highest_level": "hard",
             "finished_at": summary["finished_at"],
+            "code": "ENG",
+            "category": "Premier League",
+            "colour": "#FFFFFF",
+            "secondary_colour": "#CE1124",
         }
     ]

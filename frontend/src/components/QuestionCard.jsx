@@ -1,5 +1,5 @@
-// One question with its four options, stacked. Each option wears a shirt
-// number (7, 9, 10, 11), like a team sheet.
+// One question with its four options as cards, two per row. Each card wears a
+// shirt number (7, 9, 10, 11) on a slanted tab, like the score bug.
 //
 // Each option moves through these states:
 //   idle -> chosen (tapped, waiting for the server: fills with teal)
@@ -33,11 +33,11 @@ function Option({ letter, text, state, disabled, onClick }) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      whileTap={disabled ? undefined : { scale: 0.97 }}
+      whileTap={disabled ? undefined : { scale: 0.96 }}
       // A wrong answer shakes: x moves through these positions in 0.4 s.
       animate={{ x: state === "wrong" ? [0, -8, 8, -6, 6, 0] : 0 }}
       transition={{ duration: 0.4 }}
-      className={`relative flex min-h-16 w-full items-center gap-3.5 overflow-hidden rounded-2xl border bg-white py-3.5 pr-3 pl-4 text-left transition-opacity ${
+      className={`relative flex h-full min-h-[104px] w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition-opacity ${
         state === "faded" ? "opacity-45" : ""
       } ${fill ? "border-transparent text-white" : "border-sand enabled:hover:border-teal-100"}`}
     >
@@ -51,37 +51,40 @@ function Option({ letter, text, state, disabled, onClick }) {
           transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
         />
       )}
-      <span
-        aria-hidden="true"
-        className={`relative w-7 shrink-0 text-center font-score text-[26px] leading-none ${
-          fill ? "text-white/80" : "text-teal-600"
-        }`}
-      >
-        {SHIRTS[letter]}
+      <span className="relative flex items-start justify-between">
+        {/* The shirt number on a slanted tab, like the score bug. */}
+        <span
+          aria-hidden="true"
+          className={`py-1 pr-5 pl-3 font-score text-[19px] leading-none tracking-wide [clip-path:polygon(0_0,100%_0,78%_100%,0_100%)] ${
+            fill ? "bg-white/25 text-white" : "bg-coral-500 text-white"
+          }`}
+        >
+          {SHIRTS[letter]}
+        </span>
+        {/* The mark in the top-right corner, popping in with a spring. */}
+        {marked && (
+          <motion.span
+            aria-hidden="true"
+            initial={{ scale: 0, rotate: state === "wrong" ? -30 : -8 }}
+            animate={{ scale: 1, rotate: state === "wrong" ? 10 : 0 }}
+            transition={{ type: "spring", stiffness: 500, damping: 14, delay: 0.15 }}
+            className="mt-1.5 mr-2 shrink-0"
+          >
+            {state === "goal" && <span className="font-score text-[20px] leading-none tracking-wide">Goal!</span>}
+            {state === "right" && (
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
+                <Icon name="check" className="h-3.5 w-3.5 text-right" />
+              </span>
+            )}
+            {/* A referee's yellow card. */}
+            {state === "wrong" && <span className="block h-6 w-4 rounded-[3px] bg-card shadow" />}
+          </motion.span>
+        )}
       </span>
-      <span className="relative flex-1 font-label text-[15px] leading-snug font-medium tracking-wide uppercase">
+      <span className="relative flex flex-1 items-center px-3 pt-2 pb-3 font-label text-[15px] leading-snug font-medium tracking-wide uppercase">
         <span className="sr-only">Option {letter}: </span>
         {text}
       </span>
-      {/* The mark on the empty right-hand side of the box, popping in with a spring. */}
-      {marked && (
-        <motion.span
-          aria-hidden="true"
-          initial={{ scale: 0, rotate: state === "wrong" ? -30 : -8 }}
-          animate={{ scale: 1, rotate: state === "wrong" ? 10 : 0 }}
-          transition={{ type: "spring", stiffness: 500, damping: 14, delay: 0.15 }}
-          className="relative shrink-0"
-        >
-          {state === "goal" && <span className="font-score text-[26px] leading-none tracking-wide">Goal!</span>}
-          {state === "right" && (
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
-              <Icon name="check" className="h-4 w-4 text-right" />
-            </span>
-          )}
-          {/* A referee's yellow card. */}
-          {state === "wrong" && <span className="block h-7 w-5 rounded-[3px] bg-card shadow" />}
-        </motion.span>
-      )}
       {marked && (
         <span className="sr-only">
           {state === "goal" ? "(your answer, correct)" : state === "right" ? "(correct answer)" : "(your answer, wrong)"}
@@ -96,7 +99,7 @@ export default function QuestionCard({ question, chosen, result, submitting, onA
     // The question, with the answers straight underneath it.
     <div className="flex flex-1 flex-col">
       <h2 className="font-serif text-[clamp(23px,3.6dvh,29px)] leading-[1.18] font-semibold tracking-[-0.01em]">{question.text}</h2>
-      <ul className="mt-7 space-y-3">
+      <ul className="mt-6 grid grid-cols-2 gap-3">
         {Object.entries(question.options).map(([letter, text]) => (
           <li key={letter}>
             <Option

@@ -22,22 +22,26 @@ export function tintStyle(colour, trim) {
   return { background: `rgb(${rgb} / 0.1)`, borderColor: `rgb(${rgb} / 0.22)` };
 }
 
-export default function CodeTag({ code, colour = "#1D4D52", trim = "#FFFFFF", className = "" }) {
+// size "sm" is the small tag on Table rows, showing where a score was won.
+export default function CodeTag({ code, colour = "#1D4D52", trim = "#FFFFFF", size = "md", className = "" }) {
   const light = isLight(colour);
+  const small = size === "sm";
   return (
     <span
       aria-hidden="true" // the full name is always written next to it
-      className={`inline-flex h-8 w-12 shrink-0 items-center justify-center rounded-lg font-score text-[17px] leading-none tracking-wide ${
+      className={`inline-flex shrink-0 items-center justify-center font-score leading-none tracking-wide ${
+        small ? "h-5 w-9 rounded-md text-[12px]" : "h-8 w-12 rounded-lg text-[17px]"
+      } ${
         light ? "text-ink ring-1 ring-sand ring-inset" : "text-white"
       } ${className}`}
       style={{
         background: colour,
         // The trim: a 7px stripe of the second colour down the right edge.
         // (A white trim on a white tag would vanish, so it's drawn in sand.)
-        boxShadow: `inset -7px 0 0 ${light && isLight(trim) ? "#E8DDD3" : trim}`,
+        boxShadow: `inset ${small ? -4 : -7}px 0 0 ${light && isLight(trim) ? "#E8DDD3" : trim}`,
       }}
     >
-      <span className="-ml-1.5">{code}</span>
+      <span className={small ? "-ml-1" : "-ml-1.5"}>{code}</span>
     </span>
   );
 }

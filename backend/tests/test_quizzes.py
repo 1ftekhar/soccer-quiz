@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Answer, League, Question, QuizSession, Team
+from app.quiz_engine import shown_letter
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -50,7 +51,8 @@ def start(client, headers, league, team=None):
 
 def answer(client, headers, db, quiz_id, question_id, correct=True):
     """Answers a question right or wrong, on purpose."""
-    right = db.get(Question, question_id).correct_option
+    # Where the right answer is on screen in this quiz (the answers are shuffled).
+    right = shown_letter(quiz_id, question_id, db.get(Question, question_id).correct_option)
     chosen = right if correct else next(letter for letter in "ABCD" if letter != right)
     return client.post(
         f"/quizzes/{quiz_id}/answer",
@@ -210,7 +212,8 @@ def test_wrong_answer_reveals_the_correct_option(client, seeded, auth_headers):
 
     assert result["is_correct"] is False
     assert result["points_earned"] == 0
-    assert result["correct_option"] == seeded.get(Question, question_id).correct_option
+    stored = seeded.get(Question, question_id).correct_option
+    assert result["correct_option"] == shown_letter(body["quiz"]["id"], question_id, stored)
     assert result["quiz"]["score"] == 0
 
 
@@ -544,3 +547,38 @@ def test_cannot_see_or_play_someone_elses_quiz(client, seeded, login_as, method,
 
 def test_unknown_quiz_is_not_found(client, auth_headers):
     assert client.get("/quizzes/999999", headers=auth_headers).status_code == 404
+
+
+# --- Shuffled answers ---------------------------------------------------------
+def test_the_shown_answers_are_the_questions_own_answers_reordered(client, seeded, auth_headers):
+    body = start(client, auth_headers, league_id(seeded)).json()
+    shown = body["question"]["options"]
+    question = seeded.get(Question, body["question"]["id"])
+
+    assert sorted(shown.values()) == sorted([question.option_a, question.option_b, question.option_c, question.option_d])
+    assert list(shown) == ["A", "B", "C", "D"]
+
+
+def test_a_refresh_shows_the_answers_in_the_same_order(client, seeded, auth_headers):
+    body = start(client, auth_headers, league_id(seeded)).json()
+
+    again = client.get(f"/quizzes/{body['quiz']['id']}/question", headers=auth_headers).json()
+
+    assert again["options"] == body["question"]["options"]
+
+
+def test_tapping_the_right_answer_where_it_is_shown_counts_and_saves_the_stored_letter(client, seeded, auth_headers):
+    body = start(client, auth_headers, league_id(seeded)).json()
+    quiz_id, question_id = body["quiz"]["id"], body["question"]["id"]
+    question = seeded.get(Question, question_id)
+    right_text = getattr(question, f"option_{question.correct_option.lower()}")
+    tapped = next(letter for letter, text in body["question"]["options"].items() if text == right_text)
+
+    result = client.post(
+        f"/quizzes/{quiz_id}/answer", json={"question_id": question_id, "chosen_option": tapped}, headers=auth_headers
+    ).json()
+
+    assert result["is_correct"] is True
+    assert result["correct_option"] == tapped  # revealed as it's shown on screen
+    saved = seeded.scalar(select(Answer).where(Answer.quiz_session_id == quiz_id))
+    assert saved.chosen_option == question.correct_option  # stored letter, for stats

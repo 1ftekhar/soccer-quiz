@@ -12,7 +12,6 @@ import { useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
-import Avatar from "../components/Avatar.jsx";
 import CodeTag from "../components/CodeTag.jsx";
 import CountUp from "../components/CountUp.jsx";
 import LevelPill from "../components/LevelPill.jsx";
@@ -49,7 +48,7 @@ const PLACES = {
   3: { size: 58, colour: "#163B3F", trim: "#FBF7F3", delay: 0.35 },
 };
 
-function TopThree({ entries, myName, myRowRef }) {
+function TopThree({ entries, myName, myRowRef, showCategory = false }) {
   const byRank = Object.fromEntries(entries.map((entry) => [entry.rank, entry]));
   return (
     <ol className="mt-5 flex items-end justify-center gap-5" aria-label="Top three">
@@ -78,7 +77,10 @@ function TopThree({ entries, myName, myRowRef }) {
             <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[30px]" : "text-[24px]"}`}>
               <CountUp value={entry.score} from={0} duration={1} />
             </span>
-            <LevelPill level={entry.highest_level} className="mt-1" />
+            <div className="mt-1 flex items-center gap-1">
+              {showCategory && <CategoryTag entry={entry} />}
+              <LevelPill level={entry.highest_level} />
+            </div>
           </motion.li>
         );
       })}
@@ -86,23 +88,49 @@ function TopThree({ entries, myName, myRowRef }) {
   );
 }
 
+// Where a score was won (a club or a league), as a small tag. Only on the "All"
+// view: on a league or club view every row would carry the same tag.
+function CategoryTag({ entry, className = "" }) {
+  return (
+    <span className={`inline-flex ${className}`} title={entry.category}>
+      <CodeTag size="sm" code={entry.code} colour={entry.colour} trim={entry.secondary_colour} />
+      <span className="sr-only">{entry.category}</span>
+    </span>
+  );
+}
+
 // ---- One row of the table: a white card (your own row in teal) ---------------------------
-function Row({ entry, highlight = false }) {
+function Row({ entry, highlight = false, showCategory = false }) {
   return (
     <div
       className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2 ${
         highlight ? "border-teal-700 bg-teal-700 text-white" : "border-sand bg-white"
       }`}
     >
-      <span className="w-6 text-center font-score text-lg leading-none">{entry.rank}</span>
-      <Avatar username={entry.username} size={30} />
-      <span className="min-w-0 flex-1 truncate font-label text-sm tracking-wide uppercase">
-        {entry.username}
-        {highlight && <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>}
-      </span>
-      <LevelPill level={entry.highest_level} />
-      <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{entry.score}</span>
+      <RowContent entry={entry} you={highlight} showCategory={showCategory} />
     </div>
+  );
+}
+
+// What a row shows, kept short: rank, name with the level reached in small text
+// under it, where the score was won (on the "All" view) and the score.
+function RowContent({ entry, you = false, showCategory = false }) {
+  return (
+    <>
+      <span className={`w-6 text-center font-score text-lg leading-none ${you ? "" : "text-muted"}`}>{entry.rank}</span>
+      <span className="min-w-0 flex-1 font-label tracking-wide uppercase">
+        <span className="block truncate text-sm">
+          {entry.username}
+          {you && <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>}
+        </span>
+        <span className={`block text-[9px] tracking-[0.12em] ${you ? "text-teal-100/70" : "text-muted"}`}>
+          <span className="sr-only">Highest level: </span>
+          {entry.highest_level}
+        </span>
+      </span>
+      {showCategory && <CategoryTag entry={entry} />}
+      <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{entry.score}</span>
+    </>
   );
 }
 
@@ -275,7 +303,7 @@ export default function LeaderboardPage() {
       <PitchHeader markings="centre" className="min-h-60 pb-5">
         <ScoreBug segments={[{ label: "Table" }, { label: boardName, tone: "coral" }]} />
         {/* A new key per category replays the shirts' entrance when it changes. */}
-        {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} />}
+        {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} showCategory={category.kind === "all"} />}
         {entries === null && !error && (
           <div className="mt-6 flex justify-center gap-5" aria-label="Loading scores">
             {[56, 72, 56].map((size, i) => (
@@ -328,7 +356,7 @@ export default function LeaderboardPage() {
         >
           {rest.map((entry) => (
             <motion.li key={entry.rank} variants={rise} ref={entry.username === myName ? myRowRef : undefined}>
-              <Row entry={entry} highlight={entry.username === myName} />
+              <Row entry={entry} highlight={entry.username === myName} showCategory={category.kind === "all"} />
             </motion.li>
           ))}
         </motion.ol>
@@ -346,14 +374,7 @@ export default function LeaderboardPage() {
             aria-label="Your position"
           >
             <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-teal-700 px-4 py-2.5 text-white shadow-[0_8px_24px_rgb(16_44_47/0.3)]">
-              <span className="w-6 text-center font-score text-lg leading-none">{me.rank}</span>
-              <Avatar username={me.username} size={30} />
-              <span className="min-w-0 flex-1 truncate font-label text-sm tracking-wide uppercase">
-                {me.username}
-                <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>
-              </span>
-              <LevelPill level={me.highest_level} />
-              <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{me.score}</span>
+              <RowContent entry={me} you showCategory={category.kind === "all"} />
             </div>
           </motion.div>
         )}

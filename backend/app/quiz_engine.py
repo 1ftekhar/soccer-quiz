@@ -21,6 +21,7 @@ themselves: the caller passes `now` in. That keeps them pure, so a test can
 say "pretend it's 12:00:30" instead of waiting 30 real seconds.
 """
 
+import random
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -215,3 +216,32 @@ def longest_streak(results: list[bool]) -> int:
         current = current + 1 if is_correct else 0
         best = max(best, current)
     return best
+
+
+# --- Shuffled answers ----------------------------------------------------------
+# Each quiz shows a question's four answers in its own order, so players can't
+# learn "it's always C". The order comes from the quiz and question ids, so
+# it's the same every time that question is shown in that quiz (a page
+# refresh doesn't reshuffle), but differs from one quiz to the next.
+LETTERS = "ABCD"
+
+
+def option_order(quiz_id: int, question_id: int) -> list[str]:
+    """The stored letters in the order this quiz shows them.
+
+    E.g. ["C", "A", "D", "B"]: the first answer on screen ("A") is the
+    question's stored option C, and so on.
+    """
+    order = list(LETTERS)
+    random.Random(f"{quiz_id}:{question_id}").shuffle(order)
+    return order
+
+
+def stored_letter(quiz_id: int, question_id: int, shown: str) -> str:
+    """The stored letter for the answer a player tapped (shown on screen as `shown`)."""
+    return option_order(quiz_id, question_id)[LETTERS.index(shown)]
+
+
+def shown_letter(quiz_id: int, question_id: int, stored: str) -> str:
+    """Where a stored letter appears on screen in this quiz."""
+    return LETTERS[option_order(quiz_id, question_id).index(stored)]

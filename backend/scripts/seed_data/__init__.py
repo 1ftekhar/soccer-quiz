@@ -9,8 +9,9 @@ Each league file has:
              "team" is one of TEAMS' names, or None for a league-wide question.
 
 Rules for questions:
-- Aim at a fan who started watching around 2010: each category has 40
-  questions (16 easy, 14 medium, 10 hard), and at least 32 are about 2009-2025.
+- Aim at a fan who started watching around 2010: each category has 60
+  questions (24 easy, 21 medium, 15 hard), and at least 48 are about 2009-2025.
+  More questions per category means fewer repeats from game to game.
   Older history only when it's famous (the Invincibles, Istanbul 2005).
 - Easy means a casual fan gets it instantly; hard means a keen fan gets it,
   with no obscure players, dates or figures.

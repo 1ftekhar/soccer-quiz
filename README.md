@@ -23,9 +23,11 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
 - Pick **Leagues or Teams**: a whole league (Premier League, La Liga, Bundesliga, Serie A,
   Ligue 1) or one of 18 clubs
-- **920 questions**, 40 per league and per club (16 easy, 14 medium, 10 hard), each one
+- **1,380 questions**, 60 per league and per club (24 easy, 21 medium, 15 hard), each one
   fact-checked against Wikipedia. They're aimed at fans who started watching around 2010:
-  at least 32 in each category are about 2009–2025, and older history only when it's famous
+  at least 48 in each category are about 2009–2025, and older history only when it's famous
+- **Answers are shuffled in every game**, so the right answer isn't always in the same place.
+  They appear as four cards, two per row, each with its shirt number on a slanted tab
 - A **league quiz covers the whole league:** it uses league-wide questions only, not the
   questions written for the clubs that have their own category
 - **Adaptive difficulty** across easy, medium and hard, with points to match
@@ -70,7 +72,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 237 tests against a real PostgreSQL test database |
+| Tests     | pytest: 250 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -290,6 +292,12 @@ a tie, whoever reached the score first ranks higher. A second `row_number()` ove
 scores gives each player a **rank**, and both `/leaderboard` and `/leaderboard/me` read from
 that same query, so the list and "your position" can never disagree.
 
+Each entry also says **where the score was won**: the club for a team quiz, otherwise the
+league. The query `LEFT JOIN`s the team (a league quiz has none) and uses `COALESCE` to pick
+the club's code and colours, falling back to the league's. On the "All" view every row shows
+this as a small two-colour tag; on a league or club view it's left out, since every row would
+carry the same tag.
+
 In the frontend the top three stand on the pitch as shirts with their place on the back, and
 the filter is a tab per league (ALL, ENG, ESP…) plus that league's clubs as code tags. The
 choice is stored in the URL (`/leaderboard?team_id=2`), so
@@ -355,7 +363,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-237 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+250 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast
@@ -463,6 +471,7 @@ the screen in [`WakingUp.jsx`](frontend/src/components/WakingUp.jsx).
 | **Feedback inside the answer, not over the screen** | GOAL! sits in the answer you picked and the score bug flashes +1s, so your eyes stay on the question and the next one follows automatically | Less room for a big celebration; the right answer after a miss is shown only briefly before moving on |
 | **Best streak worked out from the answers, not stored** | The answers table already records every right and wrong answer in order; a pure function (`longest_streak`) counts the run, with no new column or migration | Loads a quiz's answers to count them (at most a few dozen, so cheap) |
 | **Self-hosted fonts** | No request to a third-party font service, so no tracking and no extra connection | The font files are part of the app's own download |
+| **Answers shuffled per quiz, from the quiz and question ids** | The right answer moves around from game to game, so players can't remember "it was C". Seeding the shuffle with the ids (`option_order`) keeps the order the same after a refresh, with nothing extra stored | The server translates every tapped letter back to the stored one; answers are saved with the stored letter so stats don't depend on the shuffle |
 | **Questions as code, verified before merging** | Content is reviewed like code, versioned in git and loaded the same way everywhere | Adding questions needs a commit and a deploy (an admin page would remove that) |
 
 ## Future work

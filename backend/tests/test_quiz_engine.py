@@ -3,6 +3,9 @@
 import pytest
 
 from app.quiz_engine import (
+    option_order,
+    shown_letter,
+    stored_letter,
     QuizState,
     level_above,
     level_below,
@@ -174,3 +177,29 @@ def test_level_search_order_prefers_own_level_then_nearest(level, expected):
 )
 def test_longest_streak(results, expected):
     assert longest_streak(results) == expected
+
+
+# --- Shuffled answers ---------------------------------------------------------
+def test_option_order_is_a_shuffle_of_the_four_letters():
+    assert sorted(option_order(7, 42)) == ["A", "B", "C", "D"]
+
+
+def test_option_order_is_the_same_every_time_for_one_quiz():
+    # So refreshing the page mid-question doesn't move the answers around.
+    assert option_order(7, 42) == option_order(7, 42)
+
+
+def test_option_order_changes_from_quiz_to_quiz():
+    orders = {tuple(option_order(quiz_id, 42)) for quiz_id in range(1, 101)}
+    assert len(orders) >= 20  # 24 orders are possible; 100 quizzes see nearly all of them
+
+
+def test_the_right_answer_moves_around_between_quizzes():
+    positions = {shown_letter(quiz_id, 42, "B") for quiz_id in range(1, 101)}
+    assert positions == {"A", "B", "C", "D"}
+
+
+@pytest.mark.parametrize("stored", list("ABCD"))
+def test_shown_and_stored_letters_undo_each_other(stored):
+    shown = shown_letter(3, 9, stored)
+    assert stored_letter(3, 9, shown) == stored

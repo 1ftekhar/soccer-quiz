@@ -138,6 +138,12 @@ class LeaderboardEntry(BaseModel):
     score: int
     highest_level: str
     finished_at: datetime
+    # Where the best score was won, for its tag on the Table's "All" view:
+    # the club for a team quiz, otherwise the league.
+    code: str | None
+    category: str
+    colour: str | None
+    secondary_colour: str | None
 
 
 # --- Your own summary (the Play home page) --------------------------------------

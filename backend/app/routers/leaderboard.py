@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import Select, Subquery, func, select
 
 from app.deps import CurrentUser, DbSession
-from app.models import QuizSession, User
+from app.models import League, QuizSession, Team, User
 from app.schemas import LeaderboardEntry
 
 router = APIRouter(prefix="/leaderboard", tags=["leaderboard"])
@@ -49,6 +49,8 @@ def best_quizzes(league_id: int | None, team_id: int | None) -> Subquery:
             QuizSession.highest_level,
             QuizSession.finished_at,
             QuizSession.id,
+            QuizSession.league_id,
+            QuizSession.team_id,
             func.row_number().over(partition_by=QuizSession.user_id, order_by=RANKING).label("best_for_player"),
         )
         .where(*conditions)
@@ -63,6 +65,8 @@ def best_quizzes(league_id: int | None, team_id: int | None) -> Subquery:
             numbered.c.score,
             numbered.c.highest_level,
             numbered.c.finished_at,
+            numbered.c.league_id,
+            numbered.c.team_id,
             func.row_number().over(order_by=rank_order).label("rank"),
         )
         .where(numbered.c.best_for_player == 1)
@@ -71,10 +75,27 @@ def best_quizzes(league_id: int | None, team_id: int | None) -> Subquery:
 
 
 def ranked_rows(ranked: Subquery) -> Select:
-    """Adds usernames to ranked rows. Used by both endpoints so they match exactly."""
-    return select(
-        ranked.c.rank, User.username, ranked.c.score, ranked.c.highest_level, ranked.c.finished_at
-    ).join(User, User.id == ranked.c.user_id)
+    """Adds usernames and each score's category to ranked rows.
+
+    Used by both endpoints so they match exactly. The category is the club for a
+    team quiz (an outer join, since league quizzes have no team), else the league.
+    """
+    return (
+        select(
+            ranked.c.rank,
+            User.username,
+            ranked.c.score,
+            ranked.c.highest_level,
+            ranked.c.finished_at,
+            func.coalesce(Team.short_name, League.short_name).label("code"),
+            func.coalesce(Team.name, League.name).label("category"),
+            func.coalesce(Team.colour, League.colour).label("colour"),
+            func.coalesce(Team.secondary_colour, League.secondary_colour).label("secondary_colour"),
+        )
+        .join(User, User.id == ranked.c.user_id)
+        .join(League, League.id == ranked.c.league_id)
+        .outerjoin(Team, Team.id == ranked.c.team_id)
+    )
 
 
 def entry(row) -> LeaderboardEntry:
@@ -84,6 +105,10 @@ def entry(row) -> LeaderboardEntry:
         score=row.score,
         highest_level=row.highest_level,
         finished_at=row.finished_at,
+        code=row.code,
+        category=row.category,
+        colour=row.colour,
+        secondary_colour=row.secondary_colour,
     )
 
 

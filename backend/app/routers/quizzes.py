@@ -27,6 +27,9 @@ from app.quiz_engine import (
     level_search_order,
     longest_streak,
     time_left_ms,
+    option_order,
+    shown_letter,
+    stored_letter,
 )
 from app.schemas import (
     AnswerIn,
@@ -122,18 +125,16 @@ def quiz_out(quiz: QuizSession, now: datetime) -> QuizOut:
     return out
 
 
-def question_out(question: Question) -> QuestionOut:
-    """Converts a Question to what the player may see (no correct answer)."""
+def question_out(question: Question, quiz_id: int) -> QuestionOut:
+    """Converts a Question to what the player may see: no correct answer, and
+    the four answers in this quiz's own shuffled order (see option_order)."""
+    stored = {"A": question.option_a, "B": question.option_b, "C": question.option_c, "D": question.option_d}
+    order = option_order(quiz_id, question.id)
     return QuestionOut(
         id=question.id,
         text=question.text,
         difficulty=question.difficulty,
-        options={
-            "A": question.option_a,
-            "B": question.option_b,
-            "C": question.option_c,
-            "D": question.option_d,
-        },
+        options={shown: stored[letter] for shown, letter in zip("ABCD", order, strict=True)},
     )
 
 
@@ -209,7 +210,7 @@ def start_quiz(data: QuizStart, db: DbSession, user: CurrentUser, now: Now) -> Q
     serve(quiz, question, now)
     db.commit()
 
-    return QuizWithQuestion(quiz=quiz_out(quiz, now), question=question_out(question))
+    return QuizWithQuestion(quiz=quiz_out(quiz, now), question=question_out(question, quiz.id))
 
 
 @router.get("/{quiz_id}/question", response_model=QuestionOut)
@@ -219,7 +220,7 @@ def current_question(quiz_id: int, db: DbSession, user: CurrentUser, now: Now) -
     finish_if_time_up(db, quiz, now)
     if quiz.status == "finished":
         raise QUIZ_FINISHED
-    return question_out(db.get(Question, quiz.current_question_id))
+    return question_out(db.get(Question, quiz.current_question_id), quiz.id)
 
 
 @router.post("/{quiz_id}/answer", response_model=AnswerResult)
@@ -239,7 +240,9 @@ def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUs
         raise HTTPException(status_code=409, detail="That is not the current question")
 
     question = db.get(Question, quiz.current_question_id)
-    is_correct = data.chosen_option == question.correct_option
+    # The player tapped a letter on screen; turn it back into the stored one.
+    chosen = stored_letter(quiz.id, question.id, data.chosen_option)
+    is_correct = chosen == question.correct_option
 
     # Apply the rules (all in quiz_engine.py).
     outcome = apply_timed_answer(state_of(quiz), is_correct, question.difficulty, quiz.deadline_at, now)
@@ -252,7 +255,7 @@ def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUs
             user_id=user.id,
             question_id=question.id,
             quiz_session_id=quiz.id,
-            chosen_option=data.chosen_option,
+            chosen_option=chosen,  # the stored letter, so stats don't depend on the shuffle
             is_correct=is_correct,
             question_difficulty_at_time=question.difficulty,
             player_level_at_time=quiz.current_level,
@@ -278,12 +281,12 @@ def answer_question(quiz_id: int, data: AnswerIn, db: DbSession, user: CurrentUs
 
     return AnswerResult(
         is_correct=is_correct,
-        correct_option=question.correct_option,
+        correct_option=shown_letter(quiz.id, question.id, question.correct_option),  # as on screen
         points_earned=outcome.points_earned,
         level_change=outcome.level_change,
         seconds_change=outcome.seconds_change,
         quiz=quiz_out(quiz, now),
-        next_question=question_out(next_question) if next_question else None,
+        next_question=question_out(next_question, quiz.id) if next_question else None,
     )
 
 
