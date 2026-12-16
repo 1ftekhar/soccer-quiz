@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
-import CodeTag, { accentOf, tintStyle } from "../components/CodeTag.jsx";
+import CodeTag, { tintStyle } from "../components/CodeTag.jsx";
+import Flag from "../components/Flag.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
 import { BottomSheet, Button, Icon } from "../components/ui.jsx";
@@ -39,7 +40,7 @@ function Soon() {
   return <span className="font-label text-[11px] tracking-[0.12em] text-muted uppercase">Soon</span>;
 }
 
-// Leagues: one card per league, tinted in its own (flag) colours.
+// Leagues: a white card per league, with its country's flag as a block on the left.
 function LeagueList({ leagues, busy, startingKey, onStart }) {
   return (
     <motion.ul
@@ -57,20 +58,25 @@ function LeagueList({ leagues, busy, startingKey, onStart }) {
               type="button"
               {...tapProps(league.playable, busy)}
               onClick={() => onStart(key, league.id)}
-              style={tintStyle(league.colour, league.secondary_colour)}
-              className={`flex h-[60px] w-full items-center gap-3.5 rounded-2xl border pr-4 pl-2.5 text-left transition-shadow ${
+              className={`flex h-[62px] w-full items-stretch overflow-hidden rounded-2xl border border-sand bg-white text-left transition-shadow ${
                 startingKey === key ? "ring-2 ring-coral-500" : ""
               } ${league.playable ? "" : "opacity-50"}`}
             >
-              <CodeTag code={league.short_name} colour={league.colour} trim={league.secondary_colour} />
-              <span className="min-w-0 flex-1 font-score text-[19px] tracking-wide uppercase">{league.name}</span>
-              {league.playable ? (
-                <span style={{ color: accentOf(league.colour, league.secondary_colour) }}>
-                  <Icon name="chevron" className="h-5 w-5" />
-                </span>
-              ) : (
-                <Soon />
-              )}
+              <Flag
+                code={league.short_name}
+                colour={league.colour}
+                trim={league.secondary_colour}
+                className="w-14 shrink-0 border-r border-sand"
+              />
+              <span className="flex min-w-0 flex-1 flex-col justify-center pl-3.5">
+                <span className="font-score text-[19px] leading-tight tracking-wide uppercase">{league.name}</span>
+                {league.country && (
+                  <span className="font-label text-[10px] tracking-[0.18em] text-muted uppercase">{league.country}</span>
+                )}
+              </span>
+              <span className="flex items-center pr-4">
+                {league.playable ? <Icon name="chevron" className="h-5 w-5 text-coral-500" /> : <Soon />}
+              </span>
             </motion.button>
           </motion.li>
         );
