@@ -23,9 +23,9 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 - Sign up and log in (Argon2-hashed passwords, JWT tokens)
 - Pick **Leagues or Teams**: a whole league (Premier League, La Liga, Bundesliga, Serie A,
   Ligue 1) or one of 18 clubs
-- **1,209 questions**, about 50 per league and per club, each one fact-checked against
-  Wikipedia. Every category has 10 **super-easy** ones about football since 2009 (famous
-  finals, title winners, big transfers), so newer fans get a good start
+- **920 questions**, 40 per league and per club (16 easy, 14 medium, 10 hard), each one
+  fact-checked against Wikipedia. They're aimed at fans who started watching around 2010:
+  at least 32 in each category are about 2009–2025, and older history only when it's famous
 - A **league quiz covers the whole league:** it uses league-wide questions only, not the
   questions written for the clubs that have their own category
 - **Adaptive difficulty** across easy, medium and hard, with points to match
@@ -70,7 +70,7 @@ well you're doing (three right in a row and they get harder; one wrong and they 
 | Backend   | Python 3.15, FastAPI, SQLAlchemy 2.0, Alembic    |
 | Database  | PostgreSQL 17 (in Docker)                        |
 | Auth      | Argon2 (pwdlib), JWT (PyJWT)                     |
-| Tests     | pytest: 234 tests against a real PostgreSQL test database |
+| Tests     | pytest: 237 tests against a real PostgreSQL test database |
 | CI / CD   | GitHub Actions (tests + Docker image check), auto-deploy to Render |
 | Hosting   | Render: one Docker web service + managed PostgreSQL |
 
@@ -203,8 +203,12 @@ where you are, **refreshing the page mid-quiz carries on where you left off**
 ### The questions
 Each league has one data file in [`backend/scripts/seed_data/`](backend/scripts/seed_data/),
 with its clubs (name, short code and badge colour) and its questions. The seed script checks
-every file before writing anything, then adds only questions that aren't in the database yet,
-so it's safe to run on every deploy.
+every file before writing anything, then makes the database match the files, so it's safe to
+run on every deploy:
+- a new question is added;
+- a question whose level, options or answer changed in its file is updated;
+- a question removed from its file is **retired** (`is_active = false`), not deleted, so the
+  answers players already gave to it stay in the history.
 
 The rules for writing questions are at the top of
 [`seed_data/__init__.py`](backend/scripts/seed_data/__init__.py). The main ones:
@@ -351,7 +355,7 @@ A test (`test_migrations_match_the_models`) fails if the models and migrations e
 
 ## Testing
 
-234 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
+237 tests, run against a real PostgreSQL database (`soccer_quiz_test`), not a mock or SQLite:
 - **The test database is built with the real Alembic migrations,** so the migrations are
   tested too.
 - **Each test runs inside a transaction that's rolled back afterwards,** so tests are fast

@@ -110,9 +110,9 @@ def test_check_question_rejects_a_club_from_another_league():
 
 # --- The seed script ----------------------------------------------------------
 def test_seed_creates_leagues_teams_and_questions(db):
-    added = seed(db)
+    result = seed(db)
 
-    assert added == len(ALL_QUESTIONS)
+    assert result.added == len(ALL_QUESTIONS)
     assert db.scalar(select(func.count()).select_from(League)) == 5
     assert sorted(db.scalars(select(Team.name))) == sorted(team["name"] for team in ALL_TEAMS)
     assert db.scalar(select(func.count()).select_from(Question)) == len(ALL_QUESTIONS)
@@ -165,8 +165,51 @@ def test_seed_stores_the_right_answer_letter(db):
 
 def test_seed_is_safe_to_run_twice(db):
     seed(db)
-    added_second_time = seed(db)
+    second = seed(db)
 
-    assert added_second_time == 0
+    assert (second.added, second.updated, second.retired) == (0, 0, 0)
     assert db.scalar(select(func.count()).select_from(Question)) == len(ALL_QUESTIONS)
     assert db.scalar(select(func.count()).select_from(Team)) == len(ALL_TEAMS)
+
+
+def test_seed_updates_a_question_whose_file_changed(db):
+    seed(db)
+    question = db.scalar(select(Question).where(Question.text.like("Which club are Arsenal's north London%")))
+    question.difficulty = question.seed_difficulty = "hard"  # pretend the file used to say hard
+    question.option_a = "Leyton Orient"
+    db.flush()
+
+    result = seed(db)
+
+    assert result.updated == 1
+    assert (question.difficulty, question.seed_difficulty, question.option_a) == ("easy", "easy", "Chelsea")
+
+
+def test_seed_retires_a_question_removed_from_its_file_but_keeps_it(db):
+    seed(db)
+    league = db.scalar(select(League).where(League.name == "Premier League"))
+    old = Question(
+        text="An old question that was taken out of the file?",
+        option_a="a", option_b="b", option_c="c", option_d="d", correct_option="A",
+        league_id=league.id, team_id=None, difficulty="hard", seed_difficulty="hard",
+    )
+    db.add(old)
+    db.flush()
+
+    result = seed(db)
+
+    assert result.retired == 1
+    assert old.is_active is False
+    assert db.get(Question, old.id) is not None  # still there, for its answer history
+
+
+def test_seed_brings_back_a_retired_question_that_is_in_a_file_again(db):
+    seed(db)
+    question = db.scalar(select(Question).where(Question.text.like("Which club are Arsenal's north London%")))
+    question.is_active = False
+    db.flush()
+
+    result = seed(db)
+
+    assert question.is_active is True
+    assert result.updated == 1

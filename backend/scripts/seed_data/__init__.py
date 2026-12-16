@@ -9,6 +9,13 @@ Each league file has:
              "team" is one of TEAMS' names, or None for a league-wide question.
 
 Rules for questions:
+- Aim at a fan who started watching around 2010: each category has 40
+  questions (16 easy, 14 medium, 10 hard), and at least 32 are about 2009-2025.
+  Older history only when it's famous (the Invincibles, Istanbul 2005).
+- Easy means a casual fan gets it instantly; hard means a keen fan gets it,
+  with no obscure players, dates or figures.
+- Removing a question from a file retires it (the seed sets is_active = false
+  and keeps its answer history); changing its level updates it.
 - Use facts that won't go out of date: history, records, trophies, past seasons.
   Avoid current managers, squads, or anything that could change, including
   "most ever" records that an active player could still break.

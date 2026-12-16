@@ -3,13 +3,16 @@
 Run it from the backend folder, after `alembic upgrade head`:
     python -m scripts.seed
 
-It is idempotent: running it again only adds what's missing (and updates a
-league's or club's details if they changed), so it's always safe to re-run,
-for example after adding a batch of questions to one league's file.
+The league files are the source of truth, and it's safe to run again and again:
+- a question that's new in a file is added;
+- a question already in the database is updated if its file changed it (its
+  level, options, answer or club);
+- a question that was removed from its file is retired (is_active = false),
+  not deleted, so the answers players already gave to it are kept.
 """
 
+from dataclasses import dataclass
 from types import ModuleType
-
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -62,8 +65,15 @@ def upsert_team(db: Session, league: League, details: dict) -> Team:
     return team
 
 
-def seed(db: Session, leagues: list[ModuleType] = LEAGUES) -> int:
-    """Adds anything missing and returns how many new questions were added.
+@dataclass
+class SeedResult:
+    added: int = 0
+    updated: int = 0
+    retired: int = 0
+
+
+def seed(db: Session, leagues: list[ModuleType] = LEAGUES) -> SeedResult:
+    """Makes the database match the league files, and says what it changed.
 
     It doesn't commit; the caller decides when to save. That keeps this
     function easy to test (the tests roll everything back afterwards).
@@ -74,55 +84,73 @@ def seed(db: Session, leagues: list[ModuleType] = LEAGUES) -> int:
         for item in data.QUESTIONS:
             check_question(item, team_names)
 
-    # Question text is unique, so it tells us what's already in the database.
-    existing_texts = set(db.scalars(select(Question.text)))
+    # Question text is unique, so it's how a file's question finds its row.
+    existing = {question.text: question for question in db.scalars(select(Question))}
 
-    added = 0
+    result = SeedResult()
+    league_ids = []
     for data in leagues:
-        added += seed_league(db, data, existing_texts)
+        league_ids.append(seed_league(db, data, existing, result))
+
+    # Retire what the files no longer have (only in the leagues seeded here).
+    in_files = {item["text"] for data in leagues for item in data.QUESTIONS}
+    for question in existing.values():
+        if question.league_id in league_ids and question.text not in in_files and question.is_active:
+            question.is_active = False
+            result.retired += 1
     db.flush()
-    return added
+    return result
 
 
-def seed_league(db: Session, data: ModuleType, existing_texts: set[str]) -> int:
-    """Seeds one league file; returns how many new questions it added."""
+def question_fields(item: dict, league: League, teams: dict[str, Team]) -> dict:
+    """The columns a file's question sets, ready for a Question row."""
+    options = item["options"]
+    team = teams[item["team"]] if item["team"] else None
+    return {
+        "option_a": options[0],
+        "option_b": options[1],
+        "option_c": options[2],
+        "option_d": options[3],
+        # Turn the answer text into its letter: position 0 -> "A", 1 -> "B", ...
+        "correct_option": OPTIONS[options.index(item["answer"])],
+        "league_id": league.id,
+        "team_id": team.id if team else None,
+        "difficulty": item["difficulty"],
+        "seed_difficulty": item["difficulty"],
+        "is_active": True,
+    }
+
+
+def seed_league(db: Session, data: ModuleType, existing: dict[str, Question], result: SeedResult) -> int:
+    """Seeds one league file, counting into `result`; returns the league's id."""
     league = upsert_league(db, data.LEAGUE)
     teams = {team["name"]: upsert_team(db, league, team) for team in data.TEAMS}
 
-    added = 0
     for item in data.QUESTIONS:
-        if item["text"] in existing_texts:
+        fields = question_fields(item, league, teams)
+        question = existing.get(item["text"])
+        if question is None:
+            db.add(Question(text=item["text"], **fields))
+            result.added += 1
             continue
-
-        options = item["options"]
-        # Turn the answer text into its letter: position 0 -> "A", 1 -> "B", ...
-        correct_option = OPTIONS[options.index(item["answer"])]
-        team = teams[item["team"]] if item["team"] else None
-
-        db.add(
-            Question(
-                text=item["text"],
-                option_a=options[0],
-                option_b=options[1],
-                option_c=options[2],
-                option_d=options[3],
-                correct_option=correct_option,
-                league_id=league.id,
-                team_id=team.id if team else None,
-                difficulty=item["difficulty"],
-                seed_difficulty=item["difficulty"],
-            )
-        )
-        added += 1
-    return added
+        # Already there: copy over anything the file changed.
+        changed = {name: value for name, value in fields.items() if getattr(question, name) != value}
+        for name, value in changed.items():
+            setattr(question, name, value)
+        if changed:
+            result.updated += 1
+    return league.id
 
 
 def main() -> None:
     with SessionLocal() as db:
-        added = seed(db)
+        result = seed(db)
         db.commit()  # save everything in one go: all or nothing
-        total = db.query(Question).count()
-    print(f"Added {added} new questions ({total} in the database).")
+        active = db.query(Question).filter(Question.is_active).count()
+    print(
+        f"Added {result.added}, updated {result.updated}, retired {result.retired} questions "
+        f"({active} in play)."
+    )
 
 
 if __name__ == "__main__":
