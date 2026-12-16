@@ -75,6 +75,8 @@ export default function ResultsPage() {
   const [quiz, setQuiz] = useState(null);
   const [name, setName] = useState(null); // "Arsenal", for the score bug
   const [error, setError] = useState(null);
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -120,6 +122,22 @@ export default function ResultsPage() {
   const wrong = answered - correct;
   const accuracy = answered === 0 ? 0 : Math.round((correct / answered) * 100);
   const playedMs = new Date(quiz.finished_at) - new Date(quiz.started_at);
+  // Play again: a new quiz in the same league or club, straight away.
+  async function playAgain() {
+    setRestarting(true);
+    setRestartError(null);
+    try {
+      const { quiz: next } = await api("/quizzes", {
+        method: "POST",
+        json: { league_id: quiz.league_id, team_id: quiz.team_id },
+      });
+      navigate(`/quiz/${next.id}`);
+    } catch (err) {
+      setRestartError(err.message);
+      setRestarting(false);
+    }
+  }
+
   const leaderboardLink = quiz.team_id ? `/leaderboard?team_id=${quiz.team_id}` : `/leaderboard?league_id=${quiz.league_id}`;
 
   return (
@@ -190,7 +208,14 @@ export default function ResultsPage() {
       </dl>
 
       <motion.div variants={rise} className="mt-6 space-y-3">
-        <Button onClick={() => navigate("/play")}>Play again</Button>
+        {restartError && (
+          <p role="alert" className="rounded-2xl bg-coral-100 p-3 text-sm text-coral-700">
+            {restartError}
+          </p>
+        )}
+        <Button onClick={playAgain} disabled={restarting}>
+          {restarting ? "Kicking off…" : "Play again"}
+        </Button>
         {/* Opens the leaderboard for the category just played. */}
         <Button variant="outline" onClick={() => navigate(leaderboardLink)}>
           See the leaderboard
