@@ -62,6 +62,8 @@ export default function StartPage({ openForm = null }) {
   // screen first opens with the buttons; after the form has been opened once,
   // the buttons just slide back.
   const [intro] = useState(openForm === null);
+  const [kickingOff, setKickingOff] = useState(false); // logging in, then leaving
+  const [leaving, setLeaving] = useState(false); // logged in: the sheet drops, the ball is kicked
   const [hasOpened, setHasOpened] = useState(openForm !== null);
   const entrance = intro && !hasOpened;
 
@@ -80,13 +82,24 @@ export default function StartPage({ openForm = null }) {
     return () => window.removeEventListener("keydown", onKey); // cleanup on close
   }, [form]);
 
-  if (user) {
+  // Already logged in (and not in the middle of kicking off): go straight on.
+  if (user && !kickingOff) {
     return <Navigate to={destination} replace />;
   }
 
+  // After logging in, the form drops away and the ball is kicked off the
+  // screen; then Play home opens.
   async function handleSubmit(username, password) {
-    await (form === "signup" ? register : login)(username, password);
-    navigate(destination, { replace: true });
+    setKickingOff(true);
+    try {
+      await (form === "signup" ? register : login)(username, password);
+    } catch (err) {
+      setKickingOff(false);
+      throw err; // the form shows the error
+    }
+    setLeaving(true);
+    const waitMs = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 380;
+    window.setTimeout(() => navigate(destination, { replace: true }), waitMs);
   }
 
   const open = form !== null;
@@ -130,7 +143,7 @@ export default function StartPage({ openForm = null }) {
             className="flex flex-col items-center"
           >
             <h1 className="sr-only">Extra Time</h1>
-            <Wordmark intro={intro} />
+            <Wordmark intro={intro} kicked={leaving} />
             <motion.p
               initial={intro ? { opacity: 0, y: 10 } : false}
               animate={{ opacity: 1, y: 0 }}
@@ -182,13 +195,13 @@ export default function StartPage({ openForm = null }) {
 
       {/* The form: slides up from the bottom with a little overshoot. */}
       <AnimatePresence>
-        {open && (
+        {open && !leaving && (
           <motion.section
             key="sheet"
             aria-label={copy.title}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%", transition: { duration: 0.35, ease: "easeIn" } }}
+            exit={{ y: "100%", transition: { duration: 0.22, ease: "easeIn" } }}
             transition={{ type: "spring", stiffness: 260, damping: 26 }}
             className="absolute inset-x-0 bottom-0 overflow-y-auto rounded-t-[28px] bg-cream px-6 pt-3 pb-8 shadow-[0_-8px_24px_rgb(0_0_0/0.15)]"
             style={{ top: SHEET_TOP }}

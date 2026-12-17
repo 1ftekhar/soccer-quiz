@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api.js";
-import { categoryName } from "../categories.js";
+import { openQuiz } from "../quizStart.js";
+import { categoryName, loadCategories } from "../categories.js";
 import CountUp from "../components/CountUp.jsx";
+import { TABLE_BAND, useLandingRef, useReveal } from "../components/Flight.jsx";
 import LevelBars from "../components/LevelBars.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
@@ -31,10 +33,18 @@ const rise = {
   shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } },
 };
 
-function Stat({ label, children }) {
+// `highlight`: the Points tile, in coral so it stands out from the others.
+function Stat({ label, highlight = false, children, landingRef, flight }) {
   return (
-    <motion.div variants={rise} className="rounded-2xl border border-sand bg-white px-3.5 py-2">
-      <dt className="font-label text-[11px] tracking-[0.16em] text-muted uppercase">{label}</dt>
+    <motion.div
+      ref={landingRef}
+      data-flight={flight}
+      variants={rise}
+      className={`rounded-2xl border px-3.5 py-2 ${highlight ? "border-coral-500 bg-coral-500 text-white" : "border-sand bg-white"}`}
+    >
+      <dt className={`font-label text-[11px] tracking-[0.16em] uppercase ${highlight ? "text-white/80" : "text-muted"}`}>
+        {label}
+      </dt>
       <dd className="mt-0.5 flex h-6 items-center font-score text-[24px] leading-none tracking-wide">{children}</dd>
     </motion.div>
   );
@@ -72,6 +82,8 @@ function Message({ children }) {
 export default function ResultsPage() {
   const { quizId } = useParams();
   const navigate = useNavigate();
+  const reveal = useReveal();
+  const landPoints = useLandingRef("points"); // your points, flying in from the quiz
   const [quiz, setQuiz] = useState(null);
   const [name, setName] = useState(null); // "Arsenal", for the score bug
   const [error, setError] = useState(null);
@@ -80,7 +92,7 @@ export default function ResultsPage() {
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([api(`/quizzes/${quizId}`), api("/categories")])
+    Promise.all([api(`/quizzes/${quizId}`), loadCategories()])
       .then(([data, categories]) => {
         if (ignore) return;
         setQuiz(data);
@@ -127,11 +139,12 @@ export default function ResultsPage() {
     setRestarting(true);
     setRestartError(null);
     try {
-      const { quiz: next } = await api("/quizzes", {
-        method: "POST",
-        json: { league_id: quiz.league_id, team_id: quiz.team_id },
-      });
-      navigate(`/quiz/${next.id}`);
+      // The corner ball opens the new quiz (the ball reveal) while it's created.
+      const [started] = await Promise.all([
+        api("/quizzes", { method: "POST", json: { league_id: quiz.league_id, team_id: quiz.team_id } }),
+        reveal(document.querySelector("[data-corner-ball]")),
+      ]);
+      openQuiz(navigate, started);
     } catch (err) {
       setRestartError(err.message);
       setRestarting(false);
@@ -195,7 +208,7 @@ export default function ResultsPage() {
       </motion.div>
 
       <dl className="mt-3 grid grid-cols-2 gap-2">
-        <Stat label="Points">
+        <Stat label="Points" highlight landingRef={landPoints} flight="points-tile">
           <CountUp value={quiz.score} from={0} duration={1.2} />
         </Stat>
         <Stat label="Top level">
@@ -213,11 +226,19 @@ export default function ResultsPage() {
             {restartError}
           </p>
         )}
-        <Button onClick={playAgain} disabled={restarting} className="py-2.5!">
+        <Button onClick={playAgain} disabled={restarting} className="py-3! text-lg!">
           {restarting ? "Kicking off…" : "Play again"}
         </Button>
         {/* Opens the leaderboard for the category just played. */}
-        <Button variant="outline" onClick={() => navigate(leaderboardLink)} className="py-2.5!">
+        <Button
+          variant="outline"
+          onClick={async () => {
+            // The corner ball opens the Table, where your row lights up.
+            await reveal(document.querySelector("[data-corner-ball]"), { band: TABLE_BAND });
+            navigate(leaderboardLink, { state: { celebrate: Date.now() } });
+          }}
+          className="py-3! text-lg!"
+        >
           See the leaderboard
         </Button>
       </motion.div>

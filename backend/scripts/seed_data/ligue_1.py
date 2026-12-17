@@ -3,11 +3,11 @@
 Questions are web fact-checked against Wikipedia before they're added.
 """
 
-LEAGUE = {"name": "Ligue 1", "country": "France", "position": 5, "short_name": "FRA", "colour": "#0055A4", "secondary_colour": "#EF4135"}
+LEAGUE = {"name": "Ligue 1", "country": "France", "position": 5, "short_name": "FRA", "colour": "#16548E", "secondary_colour": "#E1473D"}
 
 TEAMS = [
-    {"name": "Marseille", "short_name": "OM", "colour": "#2FAEE0", "secondary_colour": "#FFFFFF"},
-    {"name": "Paris Saint-Germain", "short_name": "PSG", "colour": "#004170", "secondary_colour": "#DA291C"},
+    {"name": "Marseille", "short_name": "OM", "colour": "#529FBD", "secondary_colour": "#EFE7DC"},
+    {"name": "Paris Saint-Germain", "short_name": "PSG", "colour": "#336285", "secondary_colour": "#B24C44"},
 ]
 
 # 40 per category: 16 easy, 14 medium, 10 hard, mostly 2009-2025 (rebalanced to be easier).

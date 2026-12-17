@@ -1,24 +1,25 @@
 // The picker, opened from the Play home page: a pitch header, then Leagues
 // (a list) or Teams (a grid of tiles). Picking one starts a quiz.
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
+import { openQuiz } from "../quizStart.js";
+import { cachedCategories, loadCategories } from "../categories.js";
+import { slideIn } from "../motion.js";
 import CodeTag, { tintStyle } from "../components/CodeTag.jsx";
 import Flag from "../components/Flag.jsx";
+import { ballColours, useCancelFlight, useLandingRef, useLaunch, useReveal } from "../components/Flight.jsx";
 import { RingBadge } from "../components/Logo.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
 import { Icon } from "../components/ui.jsx";
 
 
-// The rows and tiles appear one after another (staggerChildren), rising into place.
-const list = { hidden: {}, shown: { transition: { staggerChildren: 0.05 } } };
-const item = {
-  hidden: { opacity: 0, y: 12 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } },
-};
+// The rows and tiles slide in from the left one after another (staggerChildren).
+const list = { hidden: {}, shown: { transition: { staggerChildren: 0.05, delayChildren: 0.05 } } };
+const item = slideIn;
 
 // What a tapped row or tile does: a springy squeeze (whileTap). The one
 // starting a quiz is highlighted; categories without enough questions are faded.
@@ -51,7 +52,10 @@ function LeagueList({ leagues, busy, startingKey, onStart }) {
             <motion.button
               type="button"
               {...tapProps(league.playable, busy)}
-              onClick={() => onStart(key, league.id)}
+              // The flag (the button's first child) flies into the quiz's score bug.
+              onClick={(event) =>
+                onStart(key, league.id, null, event.currentTarget.firstElementChild, ballColours(league.colour, league.secondary_colour))
+              }
               className={`flex h-[62px] w-full items-stretch overflow-hidden rounded-2xl border border-sand bg-white text-left transition-shadow ${
                 startingKey === key ? "ring-2 ring-coral-500" : ""
               } ${league.playable ? "" : "opacity-50"}`}
@@ -96,7 +100,9 @@ function TeamGrid({ leagues, busy, startingKey, onStart }) {
                   <motion.button
                     type="button"
                     {...tapProps(team.playable, busy)}
-                    onClick={() => onStart(key, league.id, team.id)}
+                    onClick={(event) =>
+                      onStart(key, league.id, team.id, event.currentTarget.firstElementChild, ballColours(team.colour, team.secondary_colour))
+                    }
                     style={tintStyle(team.colour, team.secondary_colour)}
                     className={`flex h-full min-h-16 w-full items-center gap-3 rounded-2xl border p-3 text-left ${
                       startingKey === key ? "ring-2 ring-coral-500" : ""
@@ -133,7 +139,8 @@ function LoadingCards() {
 
 export default function PlayPage() {
   const navigate = useNavigate();
-  const [leagues, setLeagues] = useState(null); // null = still loading
+  // null = still loading; a copy kept from Play home shows at once.
+  const [leagues, setLeagues] = useState(cachedCategories);
   const [error, setError] = useState(null);
   const [startingKey, setStartingKey] = useState(null); // which card is starting a quiz
 
@@ -142,10 +149,24 @@ export default function PlayPage() {
   // switch here, so each list shows only its own kind of category.
   const [searchParams] = useSearchParams();
   const view = searchParams.get("view") === "teams" ? "teams" : "leagues";
+  // The Play home card's icon lands in the corner badge; the tapped flag or
+  // tag takes off for the quiz page.
+  const landLeague = useLandingRef("choice-league");
+  const landTeam = useLandingRef("choice-team");
+  const launch = useLaunch();
+  const cancelFlight = useCancelFlight();
+  const reveal = useReveal();
+  // The corner badge: where the icon from Play home lands, and where a picked
+  // league's or club's ball is kicked to.
+  const badgeEl = useRef(null);
+  const badgeRef = (land) => (element) => {
+    badgeEl.current = element;
+    land(element);
+  };
 
   useEffect(() => {
     let ignore = false; // true if the page goes away before the reply arrives
-    api("/categories")
+    loadCategories()
       .then((data) => {
         if (!ignore) setLeagues(data);
       })
@@ -157,16 +178,24 @@ export default function PlayPage() {
     };
   }, []);
 
-  async function startQuiz(key, leagueId, teamId = null) {
+  // tag: the league's flag or the club's code tag. It curls up into a ball in
+  // its colours and is kicked into the corner, like Quick play's ball; the quiz
+  // opens once the ball has arrived and the quiz exists.
+  async function startQuiz(key, leagueId, teamId = null, tag = null, colours = null) {
     setStartingKey(key);
     setError(null);
+    const arrived = new Promise((resolve) =>
+      launch("corner-ball", tag, { via: badgeEl.current, ball: colours, onArrive: resolve }),
+    );
     try {
-      const { quiz } = await api("/quizzes", {
-        method: "POST",
-        json: { league_id: leagueId, team_id: teamId },
-      });
-      navigate(`/quiz/${quiz.id}`);
+      const [started] = await Promise.all([
+        api("/quizzes", { method: "POST", json: { league_id: leagueId, team_id: teamId } }),
+        arrived,
+      ]);
+      await reveal(badgeEl.current); // the ball opens the quiz
+      openQuiz(navigate, started);
     } catch (err) {
+      cancelFlight("corner-ball");
       setError(err.message);
       setStartingKey(null);
     }
@@ -180,9 +209,9 @@ export default function PlayPage() {
         markings={view === "teams" ? "box" : "centre"}
         logo={
           view === "teams" ? (
-            <RingBadge icon="shirt" badgeClass="bg-card text-ink" />
+            <RingBadge icon="shirt" badgeClass="bg-card text-ink" badgeRef={badgeRef(landTeam)} />
           ) : (
-            <RingBadge icon="flag" badgeClass="bg-teal-700 text-white" />
+            <RingBadge icon="flag" badgeClass="bg-teal-700 text-white" badgeRef={badgeRef(landLeague)} />
           )
         }
       >
@@ -222,14 +251,19 @@ export default function PlayPage() {
         </p>
       )}
 
-      <div className="mt-5">
+      {/* While a quiz starts, the list drifts away as the ball is kicked. */}
+      <motion.div
+        className="mt-5"
+        animate={startingKey ? { opacity: 0, x: -40 } : { opacity: 1, x: 0 }}
+        transition={{ duration: 0.25, ease: "easeIn", delay: startingKey ? 0.1 : 0 }}
+      >
         {leagues === null && !error && <LoadingCards />}
         {/* mode="wait": the old list animates out before the new one comes in. */}
         <AnimatePresence mode="wait" initial={false}>
           {leagues &&
             (view === "leagues" ? <LeagueList key="leagues" {...lists} /> : <TeamGrid key="teams" {...lists} />)}
         </AnimatePresence>
-      </div>
+      </motion.div>
 
     </section>
   );

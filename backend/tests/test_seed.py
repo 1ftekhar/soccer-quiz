@@ -123,10 +123,10 @@ def test_seed_stores_league_and_club_details(db):
 
     la_liga = db.scalar(select(League).where(League.name == "La Liga"))
     assert (la_liga.country, la_liga.position) == ("Spain", 2)
-    assert (la_liga.short_name, la_liga.colour, la_liga.secondary_colour) == ("ESP", "#AA151B", "#F1BF00")
+    assert (la_liga.short_name, la_liga.colour, la_liga.secondary_colour) == ("ESP", "#A01F25", "#D1AC20")
     psg = db.scalar(select(Team).where(Team.name == "Paris Saint-Germain"))
-    assert (psg.short_name, psg.colour, psg.league.name) == ("PSG", "#004170", "Ligue 1")
-    assert psg.secondary_colour == "#DA291C"
+    assert (psg.short_name, psg.colour, psg.league.name) == ("PSG", "#336285", "Ligue 1")
+    assert psg.secondary_colour == "#B24C44"
 
 
 def test_seed_updates_details_that_changed(db):
@@ -137,7 +137,7 @@ def test_seed_updates_details_that_changed(db):
 
     seed(db)
 
-    assert arsenal.colour == "#EF0107"
+    assert arsenal.colour == "#AE4245"
 
 
 def test_a_bad_question_stops_the_seed_before_anything_is_written(db):

@@ -24,7 +24,15 @@ const FILL = { chosen: "bg-teal-700", goal: "bg-right", right: "bg-right", wrong
 // The shirt numbers shown instead of A–D (the API still uses the letters).
 const SHIRTS = { A: 7, B: 9, C: 10, D: 11 };
 
-function Option({ letter, text, state, disabled, onClick }) {
+// Answers made only of numbers (years, seasons like 2016–17, totals): shown
+// big and centred in scoreboard digits. All four must be numbers, so the
+// cards always match each other.
+const NUMBER = /^[\d\s.,:–+%-]+$/;
+export function allNumbers(options) {
+  return Object.values(options).every((text) => NUMBER.test(text));
+}
+
+function Option({ letter, text, state, disabled, number = false, onClick }) {
   const fill = FILL[state];
   const marked = state === "goal" || state === "right" || state === "wrong";
 
@@ -81,7 +89,13 @@ function Option({ letter, text, state, disabled, onClick }) {
           </motion.span>
         )}
       </span>
-      <span className="relative flex flex-1 items-center px-3 pt-2 pb-3 font-label text-[15px] leading-snug font-medium tracking-wide uppercase">
+      <span
+        className={`relative flex flex-1 items-center px-3 pt-2 pb-3 ${
+          number
+            ? "justify-center font-score text-[clamp(28px,8.5vw,36px)] leading-none tracking-wide"
+            : "font-label text-[18px] leading-[1.15] font-medium tracking-wide uppercase"
+        }`}
+      >
         <span className="sr-only">Option {letter}: </span>
         {text}
       </span>
@@ -95,21 +109,29 @@ function Option({ letter, text, state, disabled, onClick }) {
 }
 
 export default function QuestionCard({ question, chosen, result, submitting, onAnswer }) {
+  const number = allNumbers(question.options);
   return (
     // The question, with the answers straight underneath it.
     <div className="flex flex-1 flex-col">
       <h2 className="font-serif text-[clamp(23px,3.6dvh,29px)] leading-[1.18] font-semibold tracking-[-0.01em]">{question.text}</h2>
       <ul className="mt-6 grid grid-cols-2 gap-3">
-        {Object.entries(question.options).map(([letter, text]) => (
-          <li key={letter}>
+        {Object.entries(question.options).map(([letter, text], i) => (
+          // The cards are dealt one after another, each popping in with a spring.
+          <motion.li
+            key={letter}
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: "spring", stiffness: 420, damping: 22, delay: 0.1 + i * 0.07 }}
+          >
             <Option
               letter={letter}
               text={text}
               state={optionState(letter, chosen, result)}
               disabled={submitting || result !== null}
+              number={number}
               onClick={() => onAnswer(letter)}
             />
-          </li>
+          </motion.li>
         ))}
       </ul>
     </div>

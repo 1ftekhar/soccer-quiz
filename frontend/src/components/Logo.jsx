@@ -12,7 +12,9 @@ export const TAGLINE = "Earn every second";
 
 const RING = 2 * Math.PI * 38; // the ring's length, for the sweep animation
 
-export default function Logo({ size = 96, animated = false }) {
+// ball: { colour, trim } to paint the ball in a club's or league's colours
+// (the quiz's corner ball); otherwise the usual cream ball with teal panels.
+export default function Logo({ size = 96, animated = false, ball = null }) {
   return (
     <svg
       width={size}
@@ -44,11 +46,16 @@ export default function Logo({ size = 96, animated = false }) {
           animation goes on the outer group, so it doesn't replace this move.) */}
       <g className="logo-ball">
         <g transform="translate(48 48) scale(1.38)">
-          <circle r="20" fill="#F3E9E1" />
-          <path d="M0 -9 l8.6 6.2 -3.3 10.1 h-10.6 l-3.3 -10.1 z" className="fill-teal-700" />
+          <circle r="20" fill={ball?.colour ?? "#F3E9E1"} />
+          <path
+            d="M0 -9 l8.6 6.2 -3.3 10.1 h-10.6 l-3.3 -10.1 z"
+            className={ball ? undefined : "fill-teal-700"}
+            fill={ball?.trim}
+          />
           <path
             d="M0 -9 v-9 M8.6 -2.8 l8.4 -2.8 M5.3 7.3 l5.2 7.2 M-5.3 7.3 l-5.2 7.2 M-8.6 -2.8 l-8.4 -2.8"
-            className="stroke-teal-700"
+            className={ball ? undefined : "stroke-teal-700"}
+            stroke={ball?.trim}
             strokeWidth="1.5"
             strokeLinecap="round"
           />
@@ -61,7 +68,8 @@ export default function Logo({ size = 96, animated = false }) {
 // The same clock ring, with a round coloured badge and an icon in the middle
 // instead of the ball. The pickers use it to echo the card you tapped on the
 // Play home page (a flag for League quiz, a shirt for Team quiz).
-export function RingBadge({ icon, badgeClass, size = 50 }) {
+// badgeRef: lets a flight land on the badge (see Flight.jsx).
+export function RingBadge({ icon, badgeClass, size = 50, badgeRef }) {
   return (
     <span className="logo-animated relative block" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true" className="absolute inset-0">
@@ -82,7 +90,7 @@ export function RingBadge({ icon, badgeClass, size = 50 }) {
         <circle cx="48" cy="10" r="3" fill="#E9B872" />
       </svg>
       {/* inset 17%: the badge fills the space just inside the ring. */}
-      <span className={`absolute inset-[17%] flex items-center justify-center rounded-full ${badgeClass}`}>
+      <span ref={badgeRef} className={`absolute inset-[17%] flex items-center justify-center rounded-full ${badgeClass}`}>
         <Icon name={icon} className="h-[55%] w-[55%]" />
       </span>
     </span>

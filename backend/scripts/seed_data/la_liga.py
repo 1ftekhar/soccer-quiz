@@ -3,12 +3,12 @@
 Batch 2 (web fact-checked): league-wide and club questions; Real Madrid has 100.
 """
 
-LEAGUE = {"name": "La Liga", "country": "Spain", "position": 2, "short_name": "ESP", "colour": "#AA151B", "secondary_colour": "#F1BF00"}
+LEAGUE = {"name": "La Liga", "country": "Spain", "position": 2, "short_name": "ESP", "colour": "#A01F25", "secondary_colour": "#D1AC20"}
 
 TEAMS = [
-    {"name": "Atlético Madrid", "short_name": "ATM", "colour": "#CB3524", "secondary_colour": "#FFFFFF"},
-    {"name": "Barcelona", "short_name": "BAR", "colour": "#A50044", "secondary_colour": "#004D98"},
-    {"name": "Real Madrid", "short_name": "RMA", "colour": "#00529F", "secondary_colour": "#FFFFFF"},
+    {"name": "Atlético Madrid", "short_name": "ATM", "colour": "#AD4D42", "secondary_colour": "#EFE7DC"},
+    {"name": "Barcelona", "short_name": "BAR", "colour": "#853355", "secondary_colour": "#335C85"},
+    {"name": "Real Madrid", "short_name": "RMA", "colour": "#335D85", "secondary_colour": "#EFE7DC"},
 ]
 
 # 40 per category: 16 easy, 14 medium, 10 hard, mostly 2009-2025 (rebalanced to be easier).

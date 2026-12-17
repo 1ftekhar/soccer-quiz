@@ -6,6 +6,7 @@ import { BrowserRouter } from "react-router";
 
 import App from "./App.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
+import { FlightProvider } from "./components/Flight.jsx";
 import "./index.css";
 import { api } from "./api.js";
 import { unlockAudio } from "./sound.js";
@@ -31,7 +32,10 @@ createRoot(document.getElementById("root")).render(
         {/* reducedMotion="user": if the device asks for less motion, Motion
             skips movement animations (fades still run, but nothing slides). */}
         <MotionConfig reducedMotion="user">
-          <App />
+          {/* FlightProvider: lets an element fly from one page to its place on the next. */}
+          <FlightProvider>
+            <App />
+          </FlightProvider>
         </MotionConfig>
       </AuthProvider>
     </BrowserRouter>

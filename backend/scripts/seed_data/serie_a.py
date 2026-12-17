@@ -3,13 +3,13 @@
 Questions are web fact-checked against Wikipedia before they're added.
 """
 
-LEAGUE = {"name": "Serie A", "country": "Italy", "position": 4, "short_name": "ITA", "colour": "#008C45", "secondary_colour": "#CD212A"}
+LEAGUE = {"name": "Serie A", "country": "Italy", "position": 4, "short_name": "ITA", "colour": "#168D51", "secondary_colour": "#C12D35"}
 
 TEAMS = [
-    {"name": "AC Milan", "short_name": "MIL", "colour": "#FB090B", "secondary_colour": "#000000"},
-    {"name": "Inter Milan", "short_name": "INT", "colour": "#0068A8", "secondary_colour": "#000000"},
-    {"name": "Juventus", "short_name": "JUV", "colour": "#000000", "secondary_colour": "#FFFFFF"},
-    {"name": "Napoli", "short_name": "NAP", "colour": "#12A0D7", "secondary_colour": "#FFFFFF"},
+    {"name": "AC Milan", "short_name": "MIL", "colour": "#BA4A4B", "secondary_colour": "#2A3636"},
+    {"name": "Inter Milan", "short_name": "INT", "colour": "#336685", "secondary_colour": "#2A3636"},
+    {"name": "Juventus", "short_name": "JUV", "colour": "#2A3636", "secondary_colour": "#EFE7DC"},
+    {"name": "Napoli", "short_name": "NAP", "colour": "#408BA9", "secondary_colour": "#EFE7DC"},
 ]
 
 # 40 per category: 16 easy, 14 medium, 10 hard, mostly 2009-2025 (rebalanced to be easier).

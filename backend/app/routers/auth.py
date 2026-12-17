@@ -64,6 +64,17 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession) 
     return Token(access_token=create_access_token(user.id))
 
 
+@router.post("/refresh", response_model=Token)
+def refresh(user: CurrentUser) -> Token:
+    """Swaps a still-valid token for a fresh one with a new 30-day expiry.
+
+    The app calls this when it opens, so the login keeps renewing while the
+    player keeps coming back. An expired or forged token is rejected (401) by
+    CurrentUser, so this can't bring a dead login back to life.
+    """
+    return Token(access_token=create_access_token(user.id))
+
+
 @router.get("/me", response_model=UserOut)
 def read_me(user: CurrentUser) -> User:
     """Returns the logged-in user. Requires a valid token."""

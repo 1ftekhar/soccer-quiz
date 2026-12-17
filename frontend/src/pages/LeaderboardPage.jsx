@@ -8,13 +8,15 @@
 // button works, and other pages (like the results) can link straight to it.
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
+import { loadCategories } from "../categories.js";
+import { slideIn } from "../motion.js";
 import { useAuth } from "../AuthContext.jsx";
-import CodeTag from "../components/CodeTag.jsx";
+import CodeTag, { isLight } from "../components/CodeTag.jsx";
 import CountUp from "../components/CountUp.jsx";
-import LevelPill from "../components/LevelPill.jsx";
+import LevelBars from "../components/LevelBars.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
 import Shirt from "../components/Shirt.jsx";
@@ -34,21 +36,18 @@ function paramsFromCategory({ kind, id }) {
 }
 
 const list = { hidden: {}, shown: { transition: { staggerChildren: 0.05 } } };
-const rise = {
-  hidden: { opacity: 0, y: 12 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } },
-};
 
 // ---- The top three: shirts on the pitch -------------------------------------------
-// Second, first, third from left to right. Each shirt drops in with a bounce,
-// first place biggest and in coral.
+// Second, first, third from left to right. Each shirt is in the colours of the
+// club (or league) where that score was won, with its code on a gold, silver
+// or bronze ribbon. Under it: the name, the points and the level reached.
 const PLACES = {
-  1: { size: 76, colour: "#D9826F", trim: "#FFFFFF", delay: 0.2 },
-  2: { size: 58, colour: "#FBF7F3", trim: "#1D4D52", delay: 0.05 },
-  3: { size: 58, colour: "#163B3F", trim: "#FBF7F3", delay: 0.35 },
+  1: { size: 76, medal: "#D4AE52", delay: 0.2 },
+  2: { size: 58, medal: "#C3C8CD", delay: 0.05 },
+  3: { size: 58, medal: "#C08A5E", delay: 0.35 },
 };
 
-function TopThree({ entries, myName, myRowRef, showCategory = false }) {
+function TopThree({ entries, myName, myRowRef, celebrate = false }) {
   const byRank = Object.fromEntries(entries.map((entry) => [entry.rank, entry]));
   return (
     <ol className="mt-5 flex items-end justify-center gap-5" aria-label="Top three">
@@ -64,23 +63,32 @@ function TopThree({ entries, myName, myRowRef, showCategory = false }) {
             initial={{ opacity: 0, y: -24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 380, damping: 16, delay: place.delay }}
-            className="flex w-20 flex-col items-center text-center"
+            className={`flex w-20 flex-col items-center rounded-2xl text-center ${isMe && celebrate ? "celebrate" : ""}`}
           >
-            <Shirt number={rank} colour={place.colour} trim={place.trim} size={place.size} />
+            <span className="relative">
+              <Shirt number={rank} colour={entry.colour ?? "#FBF7F3"} trim={entry.secondary_colour ?? "#1D4D52"} size={place.size} />
+              <span
+                className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full px-1.5 font-label text-[10px] leading-4 tracking-wide text-teal-900"
+                style={{ background: place.medal }}
+                title={entry.category}
+              >
+                {entry.code}
+                <span className="sr-only"> {entry.category}</span>
+              </span>
+            </span>
             <span
-              className={`mt-1.5 max-w-full truncate rounded-full px-2 py-0.5 font-label text-[11px] tracking-wide uppercase ${
+              className={`mt-2.5 max-w-full truncate rounded-full px-2 py-0.5 font-label text-[11px] tracking-wide uppercase ${
                 isMe ? "bg-coral-500" : ""
               }`}
             >
               {entry.username}
             </span>
-            <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[30px]" : "text-[24px]"}`}>
-              <CountUp value={entry.score} from={0} duration={1} />
+            <span className="flex items-center gap-1.5">
+              <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[30px]" : "text-[24px]"}`}>
+                <CountUp value={entry.score} from={0} duration={1} />
+              </span>
+              <LevelBars level={entry.highest_level} named={false} />
             </span>
-            <div className="mt-1 flex items-center gap-1">
-              {showCategory && <CategoryTag entry={entry} />}
-              <LevelPill level={entry.highest_level} />
-            </div>
           </motion.li>
         );
       })}
@@ -88,47 +96,45 @@ function TopThree({ entries, myName, myRowRef, showCategory = false }) {
   );
 }
 
-// Where a score was won (a club or a league), as a small tag. Only on the "All"
-// view: on a league or club view every row would carry the same tag.
-function CategoryTag({ entry, className = "" }) {
-  return (
-    <span className={`inline-flex ${className}`} title={entry.category}>
-      <CodeTag size="sm" code={entry.code} colour={entry.colour} trim={entry.secondary_colour} />
-      <span className="sr-only">{entry.category}</span>
-    </span>
-  );
-}
-
 // ---- One row of the table: a white card (your own row in teal) ---------------------------
-function Row({ entry, highlight = false, showCategory = false }) {
+// A thin stripe down the left edge, in the colours of the club or league where
+// the score was won.
+function Row({ entry, highlight = false, showCategory = false, celebrate = false }) {
   return (
     <div
-      className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2 ${
+      className={`relative flex items-center gap-3 overflow-hidden rounded-2xl border py-2 pr-3.5 pl-4 ${
         highlight ? "border-teal-700 bg-teal-700 text-white" : "border-sand bg-white"
-      }`}
+      } ${highlight && celebrate ? "celebrate" : ""}`}
     >
       <RowContent entry={entry} you={highlight} showCategory={showCategory} />
     </div>
   );
 }
 
-// What a row shows, kept short: rank, name with the level reached in small text
-// under it, where the score was won (on the "All" view) and the score.
+// What a row shows: the club stripe, rank, name with the club or league under
+// it, the level as bars, and the points.
 function RowContent({ entry, you = false, showCategory = false }) {
+  const main = entry.colour && isLight(entry.colour) ? entry.secondary_colour : entry.colour;
   return (
     <>
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-1.5"
+        style={{ background: `linear-gradient(${main ?? "#1D4D52"} 60%, ${entry.secondary_colour ?? "#E8DDD3"} 60%)` }}
+      />
       <span className={`w-6 text-center font-score text-lg leading-none ${you ? "" : "text-muted"}`}>{entry.rank}</span>
       <span className="min-w-0 flex-1 font-label tracking-wide uppercase">
         <span className="block truncate text-sm">
           {entry.username}
           {you && <span className="ml-1.5 text-[11px] text-teal-100/70">You</span>}
         </span>
-        <span className={`block text-[9px] tracking-[0.12em] ${you ? "text-teal-100/70" : "text-muted"}`}>
-          <span className="sr-only">Highest level: </span>
-          {entry.highest_level}
-        </span>
+        {showCategory && (
+          <span className={`block truncate text-[11px] tracking-[0.06em] ${you ? "text-teal-100/70" : "text-muted"}`}>
+            {entry.category}
+          </span>
+        )}
       </span>
-      {showCategory && <CategoryTag entry={entry} />}
+      <LevelBars level={entry.highest_level} tone={you ? "dark" : "light"} named={false} />
       <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{entry.score}</span>
     </>
   );
@@ -225,13 +231,16 @@ export default function LeaderboardPage() {
   const [entries, setEntries] = useState(null); // null = loading
   const [me, setMe] = useState(null); // your own row, if you've played this category
   const [error, setError] = useState(null);
-  const myRowRef = useRef(null); // your own row in the list or on the pitch, if it's there
+  const myRowRef = useRef(null);
+  // Arriving from full time (See the leaderboard): your place lights up once.
+  const location = useLocation();
+  const celebrate = Date.now() - (location.state?.celebrate ?? 0) < 5000;
   const [myRowOnScreen, setMyRowOnScreen] = useState(false);
 
   // The categories, for the tabs and tags. Loaded once.
   useEffect(() => {
     let ignore = false;
-    api("/categories")
+    loadCategories()
       .then((data) => {
         if (!ignore) setLeagues(data.filter((league) => league.playable));
       })
@@ -303,7 +312,7 @@ export default function LeaderboardPage() {
       <PitchHeader markings="centre" className="min-h-60 pb-5">
         <ScoreBug segments={[{ label: "Table" }, { label: boardName, tone: "coral" }]} />
         {/* A new key per category replays the shirts' entrance when it changes. */}
-        {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} showCategory={category.kind === "all"} />}
+        {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} celebrate={celebrate} />}
         {entries === null && !error && (
           <div className="mt-6 flex justify-center gap-5" aria-label="Loading scores">
             {[56, 72, 56].map((size, i) => (
@@ -355,8 +364,8 @@ export default function LeaderboardPage() {
           className="mt-4 space-y-2"
         >
           {rest.map((entry) => (
-            <motion.li key={entry.rank} variants={rise} ref={entry.username === myName ? myRowRef : undefined}>
-              <Row entry={entry} highlight={entry.username === myName} showCategory={category.kind === "all"} />
+            <motion.li key={entry.rank} variants={slideIn} ref={entry.username === myName ? myRowRef : undefined}>
+              <Row entry={entry} highlight={entry.username === myName} showCategory={category.kind === "all"} celebrate={celebrate} />
             </motion.li>
           ))}
         </motion.ol>
@@ -373,7 +382,11 @@ export default function LeaderboardPage() {
             className="fixed inset-x-0 bottom-[68px] z-30 px-5"
             aria-label="Your position"
           >
-            <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-teal-700 px-4 py-2.5 text-white shadow-[0_8px_24px_rgb(16_44_47/0.3)]">
+            <div
+              className={`relative mx-auto flex max-w-md items-center gap-3 overflow-hidden rounded-2xl bg-teal-700 py-2.5 pr-4 pl-4.5 text-white shadow-[0_8px_24px_rgb(16_44_47/0.3)] ${
+                celebrate ? "celebrate" : ""
+              }`}
+            >
               <RowContent entry={me} you showCategory={category.kind === "all"} />
             </div>
           </motion.div>

@@ -4,6 +4,8 @@
 // A segment has a "label" (small capitals) or a "value" (big scoreboard
 // digits), and a tone: white, coral, dark, wrong, right or card.
 // When a label changes (say "Arsenal" -> "Goal! +1s"), the new one drops in.
+// A segment can also take a `ref` and a `flight` name, so an element can fly
+// into it or out of it between pages (see Flight.jsx).
 import { AnimatePresence, motion } from "motion/react";
 
 const TONES = {
@@ -29,6 +31,8 @@ export default function ScoreBug({ segments, className = "" }) {
       {segments.map((segment, index) => (
         <div
           key={index}
+          ref={segment.ref}
+          data-flight={segment.flight}
           className={`flex items-center overflow-hidden transition-colors duration-300 ${TONES[segment.tone ?? "white"]} ${
             index === 0 ? "pr-5 pl-3" : "-ml-2 pr-4 pl-5"
           }`}

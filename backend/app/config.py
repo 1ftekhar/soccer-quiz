@@ -49,7 +49,10 @@ class Settings(BaseSettings):
     # valid tokens, so it must stay private (it lives in .env, not in git).
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    # How long a login lasts: 30 days. The app swaps it for a fresh one each
+    # time it opens (POST /auth/refresh), so a player who keeps playing stays
+    # logged in until they choose Log out.
+    access_token_expire_minutes: int = 60 * 24 * 30
 
     # Where the built React app is (only used by app/server.py, in production).
     frontend_dist_dir: Path = ROOT_DIR / "frontend" / "dist"

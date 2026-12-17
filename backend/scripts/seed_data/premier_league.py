@@ -1,15 +1,15 @@
 """The Premier League: its clubs and questions. (Rules for questions: see __init__.py.)"""
 
-LEAGUE = {"name": "Premier League", "country": "England", "position": 1, "short_name": "ENG", "colour": "#FFFFFF", "secondary_colour": "#CE1124"}
+LEAGUE = {"name": "Premier League", "country": "England", "position": 1, "short_name": "ENG", "colour": "#F7F1EA", "secondary_colour": "#C11E2F"}
 
 TEAMS = [
-    {"name": "Arsenal", "short_name": "ARS", "colour": "#EF0107", "secondary_colour": "#FFFFFF"},
-    {"name": "Brighton & Hove Albion", "short_name": "BHA", "colour": "#0057B8", "secondary_colour": "#FFFFFF"},
-    {"name": "Chelsea", "short_name": "CHE", "colour": "#034694", "secondary_colour": "#FFFFFF"},
-    {"name": "Liverpool", "short_name": "LIV", "colour": "#C8102E", "secondary_colour": "#F6EB61"},
-    {"name": "Manchester City", "short_name": "MCI", "colour": "#6CABDD", "secondary_colour": "#1C2C5B"},
-    {"name": "Manchester United", "short_name": "MUN", "colour": "#DA291C", "secondary_colour": "#000000"},
-    {"name": "Tottenham Hotspur", "short_name": "TOT", "colour": "#132257", "secondary_colour": "#FFFFFF"},
+    {"name": "Arsenal", "short_name": "ARS", "colour": "#AE4245", "secondary_colour": "#EFE7DC"},
+    {"name": "Brighton & Hove Albion", "short_name": "BHA", "colour": "#335A85", "secondary_colour": "#EFE7DC"},
+    {"name": "Chelsea", "short_name": "CHE", "colour": "#335985", "secondary_colour": "#EFE7DC"},
+    {"name": "Liverpool", "short_name": "LIV", "colour": "#9C3C4C", "secondary_colour": "#C7C06B"},
+    {"name": "Manchester City", "short_name": "MCI", "colour": "#6B9EC7", "secondary_colour": "#394B7F"},
+    {"name": "Manchester United", "short_name": "MUN", "colour": "#B24C44", "secondary_colour": "#2A3636"},
+    {"name": "Tottenham Hotspur", "short_name": "TOT", "colour": "#334585", "secondary_colour": "#EFE7DC"},
 ]
 
 # 40 per category: 16 easy, 14 medium, 10 hard, mostly 2009-2025 (rebalanced to be easier).

@@ -1,5 +1,8 @@
 """Tests for the /auth endpoints: register, login and me."""
 
+import time
+
+import jwt
 import pytest
 from sqlalchemy import select
 
@@ -139,3 +142,37 @@ def test_me_with_token_for_deleted_user_is_rejected(client):
     response = client.get("/auth/me", headers=bearer(token))
 
     assert response.status_code == 401
+
+
+# --- Staying logged in -------------------------------------------------------
+def test_login_token_lasts_thirty_days(client):
+    register(client)
+    token = login(client).json()["access_token"]
+
+    claims = jwt.decode(token, options={"verify_signature": False})
+
+    assert claims["exp"] - claims["iat"] == 30 * 24 * 60 * 60
+
+
+def test_refresh_gives_a_fresh_token_that_works(client):
+    user_id = register(client).json()["id"]
+    old = create_access_token(user_id, expires_minutes=5)  # about to run out
+
+    response = client.post("/auth/refresh", headers=bearer(old))
+
+    assert response.status_code == 200
+    fresh = response.json()["access_token"]
+    claims = jwt.decode(fresh, options={"verify_signature": False})
+    assert claims["exp"] - time.time() > 29 * 24 * 60 * 60  # good for about 30 more days
+    assert client.get("/auth/me", headers=bearer(fresh)).json()["username"] == "alex"
+
+
+def test_refresh_cannot_revive_an_expired_token(client):
+    user_id = register(client).json()["id"]
+    expired = create_access_token(user_id, expires_minutes=-1)
+
+    assert client.post("/auth/refresh", headers=bearer(expired)).status_code == 401
+
+
+def test_refresh_without_a_token_is_rejected(client):
+    assert client.post("/auth/refresh").status_code == 401

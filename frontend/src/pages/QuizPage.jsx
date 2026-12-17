@@ -11,12 +11,15 @@
 // countdown and moves to the results when it reaches zero.
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { api } from "../api.js";
-import { categoryName } from "../categories.js";
+import { cachedCategories, categoryBall, categoryName, loadCategories } from "../categories.js";
+import { freshStart } from "../quizStart.js";
 import { sounds } from "../sound.js";
+import { useLaunch } from "../components/Flight.jsx";
 import QuestionCard from "../components/QuestionCard.jsx";
+import PitchHeader from "../components/PitchHeader.jsx";
 import QuizStatus from "../components/QuizStatus.jsx";
 import { BottomSheet, Button } from "../components/ui.jsx";
 import useCountdown, { endsAtFrom } from "../useCountdown.js";
@@ -28,20 +31,44 @@ const NEXT_AFTER_WRONG_MS = 1800;
 export default function QuizPage() {
   const { quizId } = useParams(); // the :quizId part of the URL
   const navigate = useNavigate();
+  // A quiz that was just created arrives with its data, so it shows at once.
+  const location = useLocation();
+  const [start] = useState(() => freshStart(location.state, quizId));
 
-  const [quiz, setQuiz] = useState(null); // level, streak, score, time left
-  const [endsAt, setEndsAt] = useState(null); // when the clock hits zero, on this device's clock
-  const [question, setQuestion] = useState(null); // the question on screen
+  const [quiz, setQuiz] = useState(start?.quiz ?? null); // level, streak, score, time left
+  // When the clock hits zero, on this device's clock.
+  const [endsAt, setEndsAt] = useState(() => (start ? endsAtFrom(start.quiz.time_left_ms) : null));
+  const [question, setQuestion] = useState(start?.question ?? null); // the question on screen
   const [chosen, setChosen] = useState(null); // the letter the player clicked
   const [result, setResult] = useState(null); // the API's reply to that answer
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [leaveOpen, setLeaveOpen] = useState(false); // the "Leave this quiz?" sheet
-  const [name, setCategoryName] = useState(null); // "Arsenal" or "Premier League", for the score bug
+  // "Arsenal" or "Premier League", for the score bug.
+  const [name, setCategoryName] = useState(() =>
+    start ? categoryName(cachedCategories() ?? [], start.quiz.league_id, start.quiz.team_id) : null,
+  );
+  // The ball in the corner, in the club's or league's colours, for the whole quiz
+  // (the same ball that was kicked in from the picker).
+  const [ball, setBall] = useState(() =>
+    start ? categoryBall(cachedCategories() ?? [], start.quiz.league_id, start.quiz.team_id) : null,
+  );
 
   // Load the quiz and its current question. Because the server remembers
   // where the player is, this also works after a page refresh.
   useEffect(() => {
+    if (start) {
+      sounds.kickOff(); // a brand-new quiz starts with the referee's whistle
+      // The name usually came from the remembered category list; this fills
+      // it in if there wasn't one yet.
+      loadCategories()
+        .then((categories) => {
+          setCategoryName(categoryName(categories, start.quiz.league_id, start.quiz.team_id));
+          setBall(categoryBall(categories, start.quiz.league_id, start.quiz.team_id));
+        })
+        .catch(() => {});
+      return;
+    }
     let ignore = false;
     async function load() {
       try {
@@ -50,10 +77,11 @@ export default function QuizPage() {
           navigate(`/quiz/${quizId}/results`, { replace: true });
           return;
         }
-        const [current, categories] = await Promise.all([api(`/quizzes/${quizId}/question`), api("/categories")]);
+        const [current, categories] = await Promise.all([api(`/quizzes/${quizId}/question`), loadCategories()]);
         if (!ignore) {
           // The quiz only has ids; find the name in the category list.
           setCategoryName(categoryName(categories, summary.league_id, summary.team_id));
+          setBall(categoryBall(categories, summary.league_id, summary.team_id));
           setQuiz(summary);
           setEndsAt(endsAtFrom(summary.time_left_ms));
           setQuestion(current);
@@ -73,15 +101,18 @@ export default function QuizPage() {
     return () => {
       ignore = true;
     };
-  }, [quizId, navigate]);
+  }, [quizId, navigate, start]);
 
   const msLeft = useCountdown(endsAt);
 
   // The final whistle, then the results.
+  // Your points fly out of the score bug into the full-time Points tile.
+  const launch = useLaunch();
   const fullTime = useCallback(() => {
     sounds.fullTime();
+    launch("points", document.querySelector('[data-flight="quiz-points"]'));
     navigate(`/quiz/${quizId}/results`);
-  }, [quizId, navigate]);
+  }, [quizId, navigate, launch]);
 
   // Time's up: go to the results. Loading them also tells the server to
   // close the quiz, if no answer has done so already.
@@ -157,16 +188,14 @@ export default function QuizPage() {
   }
 
   if (!quiz || !question || msLeft === null) {
-    // Grey placeholders shaped like the screen, pulsing while it loads.
+    // While it loads: the pitch header with its corner ball (where a kicked
+    // ball lands), and nothing below. It's usually a split second, so grey
+    // placeholders would only flash.
     return (
       <div aria-label="Loading quiz">
-        <div className="-mx-5 -mt-8 h-36 bg-teal-700" />
-        <div className="mt-6 animate-pulse space-y-2.5">
-          <div className="mb-5 h-16 rounded-2xl bg-sand/50" />
-          {[0, 1, 2, 3].map((n) => (
-            <div key={n} className="h-14 rounded-2xl bg-sand/50" />
-          ))}
-        </div>
+        <PitchHeader markings="centre" ball={ball}>
+          <div className="h-[104px]" />
+        </PitchHeader>
       </div>
     );
   }
@@ -181,6 +210,7 @@ export default function QuizPage() {
       <QuizStatus
         quiz={quiz}
         categoryName={name}
+        ball={ball}
         questionNumber={questionNumber}
         msLeft={msLeft}
         result={result}

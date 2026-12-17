@@ -319,7 +319,7 @@ def test_a_quiz_played_through_the_api_appears_on_the_leaderboard(client, seeded
             "finished_at": summary["finished_at"],
             "code": "ENG",
             "category": "Premier League",
-            "colour": "#FFFFFF",
-            "secondary_colour": "#CE1124",
+            "colour": "#F7F1EA",
+            "secondary_colour": "#C11E2F",
         }
     ]

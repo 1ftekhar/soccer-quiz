@@ -30,7 +30,13 @@ export function AuthProvider({ children }) {
     let ignore = false;
     api("/auth/me")
       .then((me) => {
-        if (!ignore) setUser(me);
+        if (ignore) return;
+        setUser(me);
+        // Renew the login, so it lasts another 30 days from today. If this
+        // fails (say the server is waking up), the current token still works.
+        api("/auth/refresh", { method: "POST" })
+          .then(({ access_token }) => setToken(access_token))
+          .catch(() => {});
       })
       .catch(() => {
         // An invalid token was already cleared by api.js; otherwise (e.g. the

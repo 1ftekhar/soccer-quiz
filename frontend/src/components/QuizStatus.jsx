@@ -42,14 +42,14 @@ function feedbackSegment(result) {
   return { label: `Yellow card ${seconds}`.trim(), tone: "card" };
 }
 
-export default function QuizStatus({ quiz, categoryName, questionNumber, msLeft, result, onLeave }) {
+export default function QuizStatus({ quiz, categoryName, ball, questionNumber, msLeft, result, onLeave }) {
   const runningOut = msLeft <= 10_000;
   const share = Math.min(msLeft / FULL_MS, 1);
   const canLevelUp = quiz.current_level !== "hard";
 
   return (
     <>
-      <PitchHeader markings="box" className="pb-5">
+      <PitchHeader markings="box" ball={ball} className="pb-5">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -63,9 +63,10 @@ export default function QuizStatus({ quiz, categoryName, questionNumber, msLeft,
           <div className={`min-w-0 ${runningOut ? "animate-urgent" : ""}`}>
             <ScoreBug
               segments={[
+                // The points take off from here for full time.
                 result ? feedbackSegment(result) : { label: categoryName ?? "Quiz" },
                 { value: formatClock(msLeft), tone: runningOut ? "wrong" : "coral" },
-                { value: <CountUp value={quiz.score} />, tone: "dark" },
+                { value: <CountUp value={quiz.score} />, tone: "dark", flight: "quiz-points" },
               ]}
             />
             {/* In words, for screen readers (the bug is visual). role="status"

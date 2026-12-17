@@ -237,7 +237,10 @@ leagues, and a mix of difficulties for each club.
   suits scoreboards and kit lettering. Scores and headings use its bold weight. One font keeps
   the look consistent and means only one font file to download. The colours are defined once, as Tailwind theme variables in
   [`index.css`](frontend/src/index.css). Clubs and leagues are shown as small two-colour
-  code tags (ARS, ENG…) in colours chosen for this app: no real crests or league logos.
+  code tags (ARS, ENG…) in colours chosen for this app: no real crests or league logos. Every
+  club colour is a **muted** version of the real one (less saturated, with white as the app's
+  cream), so club colours fit the flat theme instead of shouting over it. League colours and
+  flags are only **softened** slightly, so the flags still read at a glance.
 - **Reusable pieces** live in [`components/ui.jsx`](frontend/src/components/ui.jsx): the
   pill-shaped `Button` (with a springy press and a ripple), `TextField` (with a show-password
   eye), `SegmentedToggle` (a highlight that slides) and `BottomSheet`.
@@ -248,6 +251,22 @@ leagues, and a mix of difficulties for each club.
     **as it leaves** the screen (`AnimatePresence`), highlights that glide between items
     (`layoutId`), lists that appear one row at a time (`staggerChildren`), and numbers that
     count up.
+- **Flights between pages** ([`Flight.jsx`](frontend/src/components/Flight.jsx)): the move
+  happens first, then the page changes. Tapping League quiz flies its icon into the empty
+  top-right corner while the cards drift away, and the picker opens with that icon as its
+  corner badge. Quick play's ball, or a picked league's flag or club's tag, curls into a **flat
+  ball drawn like the logo's** (an SVG made in `ballColours`), in that category's colours, and is kicked in a spinning arc into the corner, where it becomes the quiz's
+  ball logo. That ball, in the club's or league's colours, stays in the corner for the whole quiz. Then the **ball reveal**: a circle grows out of that corner ball until it covers
+  the screen, the page changes underneath, and the cover fades away, so the swap itself is
+  never seen. Play again and "See the leaderboard" use the same reveal, and on the Table your
+  own place glows coral twice. Your points fly into the coral Points tile at full time. Motion's `layoutId` can't do this here, because the next page loads its
+  data first and its element appears a moment later. So a copy of the tapped element flies
+  over the current page (`launch`, with `via` for the corner), the app navigates when it
+  arrives, and the new page marks where it lands (`useLandingRef`). The flight re-measures
+  its target every frame (`requestAnimationFrame`), so it still lands right if the target
+  is moving. Lists and cards also slide in from the left one after another, using the same
+  shared variant ([`motion.js`](frontend/src/motion.js)) on every page, and the category list
+  is kept between pages, so the pickers show it straight away.
 - **Sound** ([`sound.js`](frontend/src/sound.js)) is generated with the **Web Audio API**:
   oscillators for the whistles and chimes, filtered random noise for the crowd. There are no
   audio files to download or license. Phones only allow sound after a tap, so the first tap
@@ -295,8 +314,10 @@ that same query, so the list and "your position" can never disagree.
 Each entry also says **where the score was won**: the club for a team quiz, otherwise the
 league. The query `LEFT JOIN`s the team (a league quiz has none) and uses `COALESCE` to pick
 the club's code and colours, falling back to the league's. On the "All" view every row shows
-this as a small two-colour tag; on a league or club view it's left out, since every row would
-carry the same tag.
+this under the player's name (Bayern Munich, Premier League…), with a thin stripe in its
+colours down the row's left edge; on a league or club view the name is left out, since every
+row would say the same. The top three's shirts are in those colours too, with the code on a
+gold, silver or bronze ribbon, and the level is shown as three small bars.
 
 In the frontend the top three stand on the pitch as shirts with their place on the back, and
 the filter is a tab per league (ALL, ENG, ESP…) plus that league's clubs as code tags. The

@@ -1,12 +1,17 @@
 // The Play home page: where you land after logging in. Your stats on the
 // pitch, the three ways to play, and your last few games as score bugs.
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { api } from "../api.js";
+import { openQuiz } from "../quizStart.js";
+import { loadCategories } from "../categories.js";
+import { slideIn } from "../motion.js";
 import { useAuth } from "../AuthContext.jsx";
 import { isLight } from "../components/CodeTag.jsx";
+import CountUp from "../components/CountUp.jsx";
+import { useCancelFlight, useLaunch, useReveal } from "../components/Flight.jsx";
 import Logo from "../components/Logo.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
@@ -35,18 +40,21 @@ function playableCategories(leagues) {
 }
 
 function StatsBoard({ summary }) {
+  // [label, number or null, suffix]. Each number counts up from 0, one after another.
   const stats = [
-    ["Games", summary?.games ?? "–"],
-    ["Best", summary?.best_score ?? "–"],
-    ["Right", summary?.accuracy == null ? "–" : `${summary.accuracy}%`],
-    ["Streak", summary?.best_streak ?? "–"],
+    ["Games", summary?.games ?? null, ""],
+    ["Best", summary?.best_score ?? null, ""],
+    ["Right", summary?.accuracy ?? null, "%"],
+    ["Streak", summary?.best_streak ?? null, ""],
   ];
   return (
     <dl className="mt-4 grid grid-cols-4 divide-x divide-white/10 rounded-2xl bg-teal-900 py-3 text-center">
-      {stats.map(([label, value]) => (
+      {stats.map(([label, value, suffix], i) => (
         <div key={label} className="flex flex-col-reverse">
           <dt className="mt-0.5 font-label text-[10px] tracking-[0.18em] text-coral-400 uppercase">{label}</dt>
-          <dd className="font-score text-[28px] leading-none tabular-nums">{value}</dd>
+          <dd className="font-score text-[28px] leading-none tabular-nums">
+            {value === null ? "–" : <CountUp value={value} from={0} duration={0.9} delay={0.2 + i * 0.12} suffix={suffix} />}
+          </dd>
         </div>
       ))}
     </dl>
@@ -78,11 +86,14 @@ const CHOICES = [
   },
 ];
 
-function ChoiceCard({ choice, hint, onClick, busy = false, disabled = false }) {
+// onGo(to): for League quiz and Team quiz, the page's own exit before opening the picker.
+function ChoiceCard({ choice, hint, onClick, onGo, busy = false, disabled = false }) {
+  // The icon tile flies to the picker's corner badge (see Flight.jsx).
+  const tileRef = useRef(null);
   const body = (
     <>
       <Icon name={choice.icon} className="pointer-events-none absolute -right-4 -bottom-6 h-24 w-24 opacity-[0.12]" />
-      <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${choice.tile}`}>
+      <span ref={tileRef} className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${choice.tile}`}>
         {choice.logo ?? <Icon name={choice.icon} className="h-6 w-6" />}
       </span>
       <span className="relative flex-1">
@@ -94,11 +105,23 @@ function ChoiceCard({ choice, hint, onClick, busy = false, disabled = false }) {
   );
   const className = `relative flex h-[70px] w-full items-center gap-3 overflow-hidden rounded-2xl border pr-4 pl-2.5 text-left ${choice.card}`;
   return (
-    <motion.div variants={rise} whileTap={{ scale: 0.97 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
+    <motion.div variants={slideIn} whileTap={{ scale: 0.97 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
       {choice.to ? (
-        <Link to={choice.to} className={className}>{body}</Link>
+        <Link
+          to={choice.to}
+          onClick={(event) => {
+            event.preventDefault();
+            onGo(choice.to, `choice-${choice.key}`, tileRef.current);
+          }}
+          className={className}
+        >
+          {body}
+        </Link>
       ) : (
-        <button type="button" onClick={onClick} disabled={busy || disabled} className={className}>{body}</button>
+        // Quick play hands over its ball (the tile's logo) to be kicked.
+        <button type="button" onClick={() => onClick(tileRef.current.firstElementChild)} disabled={busy || disabled} className={className}>
+          {body}
+        </button>
       )}
     </motion.div>
   );
@@ -133,6 +156,18 @@ function GameBug({ game }) {
 export default function PlayHomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  // Opening a picker: the cards drift left and fade, then the picker opens.
+  const [leaving, setLeaving] = useState(false);
+  const cornerRef = useRef(null); // the empty top-right corner, where flights head first
+  const launch = useLaunch();
+  const cancelFlight = useCancelFlight();
+  const reveal = useReveal();
+  // League quiz / Team quiz: the icon flies to the corner over this page while
+  // the cards drift away; the picker opens as it arrives.
+  function go(to, key, tile) {
+    setLeaving(true);
+    launch(key, tile, { via: cornerRef.current, onArrive: () => navigate(to) });
+  }
   const [summary, setSummary] = useState(null);
   const [leagues, setLeagues] = useState(null);
   const [error, setError] = useState(null);
@@ -141,7 +176,7 @@ export default function PlayHomePage() {
   useEffect(() => {
     let ignore = false; // true if the page goes away before the replies arrive
     // Both requests go out together.
-    Promise.all([api("/me/summary"), api("/categories")])
+    Promise.all([api("/me/summary"), loadCategories()])
       .then(([mine, categories]) => {
         if (ignore) return;
         setSummary(mine);
@@ -156,21 +191,28 @@ export default function PlayHomePage() {
   }, []);
 
   // Quick play: a random playable league or club, straight into a quiz.
-  async function quickPlay() {
+  // Quick play: the ball is kicked into the corner while the quiz is created;
+  // the quiz opens once both are done, and its corner ball takes over.
+  async function quickPlay(ball) {
     const options = playableCategories(leagues ?? []);
     if (options.length === 0) return;
     const pick = options[Math.floor(Math.random() * options.length)];
     setStarting(true);
+    setLeaving(true);
     setError(null);
+    const arrived = new Promise((resolve) => launch("corner-ball", ball, { via: cornerRef.current, kick: true, onArrive: resolve }));
     try {
-      const { quiz } = await api("/quizzes", {
-        method: "POST",
-        json: { league_id: pick.leagueId, team_id: pick.teamId },
-      });
-      navigate(`/quiz/${quiz.id}`);
+      const [started] = await Promise.all([
+        api("/quizzes", { method: "POST", json: { league_id: pick.leagueId, team_id: pick.teamId } }),
+        arrived,
+      ]);
+      await reveal(cornerRef.current); // the ball opens the quiz
+      openQuiz(navigate, started);
     } catch (err) {
+      cancelFlight("corner-ball");
       setError(err.message);
       setStarting(false);
+      setLeaving(false);
     }
   }
 
@@ -193,7 +235,7 @@ export default function PlayHomePage() {
 
   return (
     <motion.section variants={page} initial="hidden" animate="shown">
-      <PitchHeader markings="centre" logo={false}>
+      <PitchHeader markings="centre" logo={false} cornerRef={cornerRef}>
         <motion.div variants={rise}>
           <ScoreBug
             segments={[
@@ -220,12 +262,16 @@ export default function PlayHomePage() {
       <motion.h2 variants={rise} className="mt-5 font-label text-xs font-semibold tracking-[0.22em] text-muted uppercase">
         Pick your game
       </motion.h2>
-      <div className="mt-2 space-y-2.5">
+      <motion.div
+        className="mt-2 space-y-2.5"
+        animate={leaving ? { opacity: 0, x: -40 } : { opacity: 1, x: 0 }}
+        transition={{ duration: 0.16, ease: "easeIn" }}
+      >
         {CHOICES.map((choice) => (
-          <ChoiceCard key={choice.key} choice={choice} hint={hints[choice.key]} />
+          <ChoiceCard key={choice.key} choice={choice} hint={hints[choice.key]} onGo={go} />
         ))}
         <ChoiceCard choice={quick} hint="A random league or club" onClick={quickPlay} busy={starting} disabled={!leagues} />
-      </div>
+      </motion.div>
 
       {summary?.recent.length > 0 && (
         <motion.div variants={rise} className="mt-5">

@@ -4,6 +4,7 @@
 //
 // Everything is CSS and one small SVG: no image files to download.
 
+import { useLandingRef } from "./Flight.jsx";
 import Logo from "./Logo.jsx";
 
 // Which pitch lines to draw. Each screen picks one, so they don't all look alike.
@@ -28,7 +29,12 @@ const MARKINGS = {
 // logo: true for the spinning ball, false for none (the Play home and the
 // log-in screen), or any element to put in the corner instead (the pickers
 // show a RingBadge).
-export default function PitchHeader({ markings = "centre", logo = true, className = "", children }) {
+// cornerRef: with logo={false}, an empty spot in the corner that a flight can
+// fly to before the page changes (Play home's icons and Quick play's ball).
+// ball: { colour, trim } paints the corner ball in a category's colours (the quiz).
+export default function PitchHeader({ markings = "centre", logo = true, ball = null, cornerRef, className = "", children }) {
+  // A ball kicked from another page (Quick play, or a picked league or club) lands here.
+  const landBall = useLandingRef("corner-ball");
   return (
     <header
       // -mx-5 -mt-8: stretch past the page's padding, to the screen's edges.
@@ -55,9 +61,16 @@ export default function PitchHeader({ markings = "centre", logo = true, classNam
       {logo && (
         // Decorative here: the app's name is already in the browser tab.
         <div aria-hidden="true" className="absolute top-2.5 right-3.5">
-          {logo === true ? <Logo size={50} animated /> : logo}
+          {logo === true ? (
+            <span ref={landBall} data-corner-ball className="block rounded-full">
+              <Logo size={50} animated ball={ball} />
+            </span>
+          ) : (
+            logo
+          )}
         </div>
       )}
+      {!logo && cornerRef && <div ref={cornerRef} aria-hidden="true" className="absolute top-2.5 right-3.5 h-[50px] w-[50px] rounded-full" />}
       {/* The first row (score bug, buttons) stops short of the logo's corner. */}
       <div className={`relative ${logo ? "[&>*:first-child]:pr-14" : ""}`}>{children}</div>
     </header>

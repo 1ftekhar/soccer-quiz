@@ -109,6 +109,20 @@ body {
 
 /* ---- The animated logo (components/Logo.jsx) ------------------------------
    The ring draws itself round, then un-draws, like a clock hand going round. */
+/* Your place on the Table, arriving from full time: a coral glow that pulses
+   twice, after the rows have slid in. */
+.celebrate {
+  animation: celebrate 0.9s ease-out 0.55s 2;
+}
+@keyframes celebrate {
+  0% { box-shadow: 0 0 0 0 rgb(217 130 111 / 0.9); }
+  60% { box-shadow: 0 0 0 6px rgb(217 130 111 / 0.35); }
+  100% { box-shadow: 0 0 0 10px rgb(217 130 111 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebrate { animation: none; box-shadow: 0 0 0 3px #d9826f; }
+}
+
 @keyframes logo-sweep {
   0% { stroke-dashoffset: 238.76; }
   55% { stroke-dashoffset: 0; }

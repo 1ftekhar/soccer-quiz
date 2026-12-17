@@ -145,7 +145,7 @@ def test_recent_game_shows_the_club_or_the_league(client, login_as, seeded, ids)
     play(seeded, sam, ids, [True], score=1, minutes=2, team_id=ids["arsenal"])
 
     club, league = summary(client, headers)["recent"]
-    assert (club["code"], club["name"], club["colour"]) == ("ARS", "Arsenal", "#EF0107")
+    assert (club["code"], club["name"], club["colour"]) == ("ARS", "Arsenal", "#AE4245")
     assert (league["code"], league["name"]) == ("ENG", "Premier League")
 
 

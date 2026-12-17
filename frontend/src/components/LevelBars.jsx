@@ -1,10 +1,11 @@
 // A level shown as signal bars: one lit for easy, two for medium, three for
 // hard, with the level's name. "dark" is for the pitch header, "light" for cards.
+// named={false}: the bars only, with the name kept for screen readers.
 import { AnimatePresence, motion } from "motion/react";
 
 const LEVELS = ["easy", "medium", "hard"];
 
-export default function LevelBars({ level, tone = "dark", className = "" }) {
+export default function LevelBars({ level, tone = "dark", named = true, className = "" }) {
   const lit = LEVELS.indexOf(level) + 1;
   const unlit = tone === "dark" ? "rgba(255,255,255,0.35)" : "#E8DDD3";
   return (
@@ -24,8 +25,10 @@ export default function LevelBars({ level, tone = "dark", className = "" }) {
           />
         ))}
       </svg>
+      {!named && <span className="sr-only">Level: {level}</span>}
       {/* key={level}: a new level slides its name in. */}
       <AnimatePresence mode="wait" initial={false}>
+        {named && (
         <motion.span
           key={level}
           initial={{ opacity: 0, y: 6 }}
@@ -36,6 +39,7 @@ export default function LevelBars({ level, tone = "dark", className = "" }) {
           <span className="sr-only">Level: </span>
           {level}
         </motion.span>
+        )}
       </AnimatePresence>
     </span>
   );
