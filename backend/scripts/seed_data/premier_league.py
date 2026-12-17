@@ -8,7 +8,7 @@ TEAMS = [
     {"name": "Chelsea", "short_name": "CHE", "colour": "#335985", "secondary_colour": "#EFE7DC"},
     {"name": "Liverpool", "short_name": "LIV", "colour": "#9C3C4C", "secondary_colour": "#C7C06B"},
     {"name": "Manchester City", "short_name": "MCI", "colour": "#6B9EC7", "secondary_colour": "#394B7F"},
-    {"name": "Manchester United", "short_name": "MUN", "colour": "#B24C44", "secondary_colour": "#2A3636"},
+    {"name": "Manchester United", "short_name": "MUN", "colour": "#A8323A", "secondary_colour": "#2A3636"},
     {"name": "Tottenham Hotspur", "short_name": "TOT", "colour": "#334585", "secondary_colour": "#EFE7DC"},
 ]
 

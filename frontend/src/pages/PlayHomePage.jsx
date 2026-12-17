@@ -11,7 +11,7 @@ import { slideIn } from "../motion.js";
 import { useAuth } from "../AuthContext.jsx";
 import { isLight } from "../components/CodeTag.jsx";
 import CountUp from "../components/CountUp.jsx";
-import { useCancelFlight, useLaunch, useReveal } from "../components/Flight.jsx";
+import { PICKER_BAND, useCancelFlight, useLaunch, useReveal } from "../components/Flight.jsx";
 import Logo from "../components/Logo.jsx";
 import PitchHeader from "../components/PitchHeader.jsx";
 import ScoreBug from "../components/ScoreBug.jsx";
@@ -166,7 +166,12 @@ export default function PlayHomePage() {
   // the cards drift away; the picker opens as it arrives.
   function go(to, key, tile) {
     setLeaving(true);
-    launch(key, tile, { via: cornerRef.current, onArrive: () => navigate(to) });
+    // The icon flies into the corner, then the same ball reveal as starting a
+    // quiz opens the picker from there (the icon stays on top as it grows).
+    launch(key, tile, {
+      via: cornerRef.current,
+      onArrive: () => reveal(cornerRef.current, { band: PICKER_BAND }).then(() => navigate(to)),
+    });
   }
   const [summary, setSummary] = useState(null);
   const [leagues, setLeagues] = useState(null);

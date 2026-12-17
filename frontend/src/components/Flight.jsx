@@ -34,6 +34,7 @@ const MAX_WAIT = 4000; // a copy with nowhere to land fades away after this
 // page's header: a quiz (the default) or the Table with its podium.
 const QUIZ_BAND = 170;
 export const TABLE_BAND = 300;
+export const PICKER_BAND = 140;
 
 // Spring-like: fast at first, a tiny overshoot, then settles.
 function springOut(t) {

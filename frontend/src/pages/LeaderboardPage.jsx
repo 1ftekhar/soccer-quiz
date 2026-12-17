@@ -42,18 +42,18 @@ const list = { hidden: {}, shown: { transition: { staggerChildren: 0.05 } } };
 // club (or league) where that score was won, with its code on a gold, silver
 // or bronze ribbon. Under it: the name, the points and the level reached.
 const PLACES = {
-  1: { size: 76, medal: "#D4AE52", delay: 0.2 },
-  2: { size: 58, medal: "#C3C8CD", delay: 0.05 },
-  3: { size: 58, medal: "#C08A5E", delay: 0.35 },
+  1: { size: 94, medal: "#D4AE52", delay: 0.2 },
+  2: { size: 72, medal: "#C3C8CD", delay: 0.05 },
+  3: { size: 72, medal: "#C08A5E", delay: 0.35 },
 };
 
 function TopThree({ entries, myName, myRowRef, celebrate = false }) {
   const byRank = Object.fromEntries(entries.map((entry) => [entry.rank, entry]));
   return (
-    <ol className="mt-5 flex items-end justify-center gap-5" aria-label="Top three">
+    <ol className="mt-7 flex items-end justify-center gap-4" aria-label="Top three">
       {[2, 1, 3].map((rank) => {
         const entry = byRank[rank];
-        if (!entry) return <li key={rank} className="w-20" />;
+        if (!entry) return <li key={rank} className="w-24" />;
         const place = PLACES[rank];
         const isMe = entry.username === myName;
         return (
@@ -63,12 +63,12 @@ function TopThree({ entries, myName, myRowRef, celebrate = false }) {
             initial={{ opacity: 0, y: -24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 380, damping: 16, delay: place.delay }}
-            className={`flex w-20 flex-col items-center rounded-2xl text-center ${isMe && celebrate ? "celebrate" : ""}`}
+            className={`flex w-24 flex-col items-center rounded-2xl text-center ${isMe && celebrate ? "celebrate" : ""}`}
           >
             <span className="relative">
               <Shirt number={rank} colour={entry.colour ?? "#FBF7F3"} trim={entry.secondary_colour ?? "#1D4D52"} size={place.size} />
               <span
-                className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full px-1.5 font-label text-[10px] leading-4 tracking-wide text-teal-900"
+                className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full px-2 font-label text-[12px] leading-[18px] tracking-wide text-teal-900"
                 style={{ background: place.medal }}
                 title={entry.category}
               >
@@ -77,14 +77,14 @@ function TopThree({ entries, myName, myRowRef, celebrate = false }) {
               </span>
             </span>
             <span
-              className={`mt-2.5 max-w-full truncate rounded-full px-2 py-0.5 font-label text-[11px] tracking-wide uppercase ${
+              className={`mt-3 max-w-full truncate rounded-full px-2 py-0.5 font-label text-[13px] tracking-wide uppercase ${
                 isMe ? "bg-coral-500" : ""
               }`}
             >
               {entry.username}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[30px]" : "text-[24px]"}`}>
+              <span className={`font-score leading-none tracking-wide ${rank === 1 ? "text-[36px]" : "text-[29px]"}`}>
                 <CountUp value={entry.score} from={0} duration={1} />
               </span>
               <LevelBars level={entry.highest_level} named={false} />
@@ -134,7 +134,7 @@ function RowContent({ entry, you = false, showCategory = false }) {
           </span>
         )}
       </span>
-      <LevelBars level={entry.highest_level} tone={you ? "dark" : "light"} named={false} />
+      <LevelBars level={entry.highest_level} tone={you ? "dark" : "light"} small />
       <span className="w-8 text-end font-score text-xl leading-none tracking-wide">{entry.score}</span>
     </>
   );
@@ -309,7 +309,7 @@ export default function LeaderboardPage() {
   return (
     // Extra room at the bottom when your row is pinned above the tab bar.
     <section className={me ? "pb-16" : undefined}>
-      <PitchHeader markings="centre" className="min-h-60 pb-5">
+      <PitchHeader markings="centre" className="min-h-60 pb-3">
         <ScoreBug segments={[{ label: "Table" }, { label: boardName, tone: "coral" }]} />
         {/* A new key per category replays the shirts' entrance when it changes. */}
         {entries?.length > 0 && <TopThree key={query} entries={topThree} myName={myName} myRowRef={myRowRef} celebrate={celebrate} />}

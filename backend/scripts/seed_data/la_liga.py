@@ -8,7 +8,7 @@ LEAGUE = {"name": "La Liga", "country": "Spain", "position": 2, "short_name": "E
 TEAMS = [
     {"name": "Atlético Madrid", "short_name": "ATM", "colour": "#AD4D42", "secondary_colour": "#EFE7DC"},
     {"name": "Barcelona", "short_name": "BAR", "colour": "#853355", "secondary_colour": "#335C85"},
-    {"name": "Real Madrid", "short_name": "RMA", "colour": "#335D85", "secondary_colour": "#EFE7DC"},
+    {"name": "Real Madrid", "short_name": "RMA", "colour": "#EFE7DC", "secondary_colour": "#335D85"},
 ]
 
 # 40 per category: 16 easy, 14 medium, 10 hard, mostly 2009-2025 (rebalanced to be easier).

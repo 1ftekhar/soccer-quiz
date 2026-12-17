@@ -7,7 +7,7 @@ LEAGUE = {"name": "Ligue 1", "country": "France", "position": 5, "short_name": "
 
 TEAMS = [
     {"name": "Marseille", "short_name": "OM", "colour": "#529FBD", "secondary_colour": "#EFE7DC"},
-    {"name": "Paris Saint-Germain", "short_name": "PSG", "colour": "#336285", "secondary_colour": "#B24C44"},
+    {"name": "Paris Saint-Germain", "short_name": "PSG", "colour": "#336285", "secondary_colour": "#A8323A"},
 ]
 
 # 40 per category: 16 easy, 14 medium, 10 hard, mostly 2009-2025 (rebalanced to be easier).

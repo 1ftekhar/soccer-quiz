@@ -126,7 +126,7 @@ def test_seed_stores_league_and_club_details(db):
     assert (la_liga.short_name, la_liga.colour, la_liga.secondary_colour) == ("ESP", "#A01F25", "#D1AC20")
     psg = db.scalar(select(Team).where(Team.name == "Paris Saint-Germain"))
     assert (psg.short_name, psg.colour, psg.league.name) == ("PSG", "#336285", "Ligue 1")
-    assert psg.secondary_colour == "#B24C44"
+    assert psg.secondary_colour == "#A8323A"
 
 
 def test_seed_updates_details_that_changed(db):
