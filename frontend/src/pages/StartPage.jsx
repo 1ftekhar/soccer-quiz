@@ -5,11 +5,12 @@
 // shrinks the pitch to the top of the screen and slides the form up from the
 // bottom. The ✕ (or Escape) closes the form and brings the buttons back.
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 
 import { useAuth } from "../AuthContext.jsx";
 import AuthForm from "../components/AuthForm.jsx";
+import { HOME_BAND, useCancelFlight, useLaunch, useReveal } from "../components/Flight.jsx";
 import { TAGLINE } from "../components/Logo.jsx";
 import { Button, Icon } from "../components/ui.jsx";
 import Wordmark from "../components/Wordmark.jsx";
@@ -65,6 +66,11 @@ export default function StartPage({ openForm = null }) {
   const [kickingOff, setKickingOff] = useState(false); // logging in, then leaving
   const [leaving, setLeaving] = useState(false); // logged in: the sheet drops, the ball is kicked
   const [hasOpened, setHasOpened] = useState(openForm !== null);
+  const ballRef = useRef(null); // the wordmark's ball, kicked off after logging in
+  const cornerRef = useRef(null); // the top-right corner it's kicked into
+  const launch = useLaunch();
+  const reveal = useReveal();
+  const cancelFlight = useCancelFlight();
   const entrance = intro && !hasOpened;
 
   function setForm(next) {
@@ -98,8 +104,20 @@ export default function StartPage({ openForm = null }) {
       throw err; // the form shows the error
     }
     setLeaving(true);
-    const waitMs = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 380;
-    window.setTimeout(() => navigate(destination, { replace: true }), waitMs);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      navigate(destination, { replace: true });
+      return;
+    }
+    // The kick-off: the form drops and the ball rolls onto the centre spot...
+    await new Promise((resolve) => window.setTimeout(resolve, 400));
+    // ...is kicked into the top-right corner (where Play home's corner is)...
+    await new Promise((resolve) =>
+      launch("welcome-ball", ballRef.current, { via: cornerRef.current, kick: true, fit: true, onArrive: resolve }),
+    );
+    // ...and the ball reveal opens Play home from there.
+    await reveal(cornerRef.current, { band: HOME_BAND });
+    navigate(destination, { replace: true });
+    window.setTimeout(() => cancelFlight("welcome-ball"), 120); // the ball fades with the cover
   }
 
   const open = form !== null;
@@ -108,6 +126,8 @@ export default function StartPage({ openForm = null }) {
   return (
     // The screen covers the whole page area, centred and no wider than the app.
     <div className="fixed inset-y-0 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 overflow-hidden bg-cream">
+      {/* An empty spot in the same place as Play home's corner: the ball is kicked here. */}
+      <div ref={cornerRef} aria-hidden="true" className="absolute top-2.5 right-3.5 z-10 h-[50px] w-[50px] rounded-full" />
       {/* The pitch. Its height animates with a CSS transition (full screen <->
           250px), and everything inside stays centred as it shrinks. */}
       <section
@@ -143,7 +163,7 @@ export default function StartPage({ openForm = null }) {
             className="flex flex-col items-center"
           >
             <h1 className="sr-only">Extra Time</h1>
-            <Wordmark intro={intro} kicked={leaving} />
+            <Wordmark intro={intro} kicked={leaving} ballRef={ballRef} />
             <motion.p
               initial={intro ? { opacity: 0, y: 10 } : false}
               animate={{ opacity: 1, y: 0 }}

@@ -42,8 +42,9 @@ function Bar({ text, className, clip, padding, motionProps }) {
   );
 }
 
-// kicked: after logging in, the ball is kicked away to the top-right.
-export default function Wordmark({ intro = false, kicked = false }) {
+// kicked: after logging in, the ball rolls down onto the centre spot; the
+// start screen then kicks a copy of it into the corner (ballRef points at it).
+export default function Wordmark({ intro = false, kicked = false, ballRef }) {
   const animate = (props) => (intro ? props : { initial: false });
   return (
     <div role="img" aria-label={APP_NAME} className="flex items-center">
@@ -69,10 +70,12 @@ export default function Wordmark({ intro = false, kicked = false }) {
       >
         <motion.span
           className="block"
-          animate={kicked ? { x: 260, y: -320, rotate: 720, scale: 0.4 } : { x: 0, y: 0, rotate: 0, scale: 1 }}
-          transition={{ duration: 0.55, ease: [0.5, 0, 0.75, 0] }}
+          animate={kicked ? { y: 64, rotate: 200 } : { y: 0, rotate: 0 }}
+          transition={{ duration: 0.38, ease: [0.2, 0.8, 0.3, 1] }}
         >
-          <Logo size={112} animated />
+          <span ref={ballRef} className="block rounded-full">
+            <Logo size={112} animated />
+          </span>
         </motion.span>
       </motion.span>
       <Bar

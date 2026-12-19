@@ -252,7 +252,8 @@ leagues, and a mix of difficulties for each club.
     (`layoutId`), lists that appear one row at a time (`staggerChildren`), and numbers that
     count up.
 - **Flights between pages** ([`Flight.jsx`](frontend/src/components/Flight.jsx)): the move
-  happens first, then the page changes. Tapping League quiz flies its icon into the empty
+  happens first, then the page changes. After logging in or signing up, the logo's ball rolls onto the centre spot and is kicked
+  into the top-right corner, and the ball reveal opens the Play home. Tapping League quiz flies its icon into the empty
   top-right corner while the cards drift away, and the picker opens with that icon as its
   corner badge. Quick play's ball, or a picked league's flag or club's tag, curls into a **flat
   ball drawn like the logo's** (an SVG made in `ballColours`), in that category's colours, and is kicked in a spinning arc into the corner, where it becomes the quiz's

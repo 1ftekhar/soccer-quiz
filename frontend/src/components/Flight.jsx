@@ -10,6 +10,7 @@
 //        options.onArrive runs when it gets there: that's when the page
 //        navigates. So the movement happens before the page changes.
 //      - options.kick: fly spinning, in an arc, like a kicked ball.
+//      - options.fit: the copy's own SVG scales with it (for the logo ball).
 //      - options.ball: a CSS background (from ballColours). The copy is a flat ball in those
 //        colours: it curls up from the element's shape, then flies spinning,
 //        in an arc, like a kick.
@@ -35,6 +36,7 @@ const MAX_WAIT = 4000; // a copy with nowhere to land fades away after this
 const QUIZ_BAND = 170;
 export const TABLE_BAND = 300;
 export const PICKER_BAND = 140;
+export const HOME_BAND = 237;
 
 // Spring-like: fast at first, a tiny overshoot, then settles.
 function springOut(t) {
@@ -131,7 +133,7 @@ export function FlightProvider({ children }) {
   }, []);
 
   const launch = useCallback(
-    (key, element, { via, onArrive, ball, kick = false } = {}) => {
+    (key, element, { via, onArrive, ball, kick = false, fit = false } = {}) => {
       const kicked = kick || Boolean(ball);
       if (!element || !layer.current || prefersLessMotion()) {
         onArrive?.();
@@ -156,6 +158,9 @@ export function FlightProvider({ children }) {
         copy.removeAttribute("id");
         copy.style.font = style.font;
         copy.style.color = style.color;
+        // fit: a drawing with a fixed size (the logo's SVG) grows and shrinks
+        // with the copy, instead of keeping its size and being cropped.
+        if (fit) copy.querySelectorAll(":scope > svg").forEach((svg) => Object.assign(svg.style, { width: "100%", height: "100%" }));
       }
       Object.assign(copy.style, {
         position: "fixed",
